@@ -110,6 +110,7 @@ object HitboxRenderer {
     private var selfInFirstPerson: Entity? = null
     private var toggled = false
     private var hideAll = false
+    private var holding = false
     private var colorProviders: Array<HitboxColorProvider> = emptyArray()
 
     private var offX = 0.0
@@ -212,10 +213,11 @@ object HitboxRenderer {
 
     private fun beginFrame(cull: Frustum?): Boolean {
         if (!active()) return false
-        if (!HitboxCategory.anythingVisible()) return false
         val mc = Minecraft.getInstance()
         val level = mc.level ?: return false
         val player = mc.player ?: return false
+        holding = HitboxCategory.anyHolding() && HeldItems.active(player)
+        if (!HitboxCategory.anythingVisible(holding)) return false
         val camera = mc.entityRenderDispatcher.camera ?: return false
         readCamera(camera)
         HitboxFog.beginFrame()
@@ -274,6 +276,7 @@ object HitboxRenderer {
                 0 -> if (hideAll) continue
                 1 -> if (!toggled) continue
                 2 -> if (entity !== hovered) continue
+                HitboxConfig.HOLDING -> if (!holding) continue
                 else -> continue
             }
             // Cull first because it is pure math while isInvisibleTo walks scoreboard teams
@@ -937,6 +940,7 @@ object HitboxRenderer {
             0 -> if (hideAll) return
             1 -> if (!toggled) return
             2 -> if (entity !== hovered) return
+            HitboxConfig.HOLDING -> if (!holding) return
             else -> return
         }
         if (entity.isInvisibleTo(player)) return

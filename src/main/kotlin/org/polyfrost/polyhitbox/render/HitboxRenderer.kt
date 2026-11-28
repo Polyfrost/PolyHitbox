@@ -400,17 +400,23 @@ object HitboxRenderer {
 
         if (config.showSide) {
             val c = tint(entity, HitboxElement.SIDE, hover, iframe, pick(iframe, hover, config.sideIframeArgb, config.sideHoverArgb, config.sideArgb))
+            //? if = 1.8.9
+            //depthRun(false)
             classifyFog(minX, minY, minZ, maxX, maxY, maxZ, 0f)
             fillBox(vc, minX, minY, minZ, maxX, maxY, maxZ, c)
         }
         if (config.showOutline) {
             val c = tint(entity, HitboxElement.OUTLINE, hover, iframe, pick(iframe, hover, config.outlineIframeArgb, config.outlineHoverArgb, config.outlineArgb))
+            //? if = 1.8.9
+            //depthRun(c ushr 24 == 255)
             val thickness = config.outlineThickness
             classifyFog(minX, minY, minZ, maxX, maxY, maxZ, thickness)
             styledBox(vc, config, minX, minY, minZ, maxX, maxY, maxZ, c, thickness)
         }
         if (config.showEyeHeight) {
             val c = tint(entity, HitboxElement.EYE_HEIGHT, hover, iframe, pick(iframe, hover, config.eyeHeightIframeArgb, config.eyeHeightHoverArgb, config.eyeHeightArgb))
+            //? if = 1.8.9
+            //depthRun(c ushr 24 == 255)
             val thickness = config.eyeHeightThickness
             classifyFog(minX, eyeY - 0.01, minZ, maxX, eyeY + 0.01, maxZ, thickness)
             styledBox(vc, config, minX, eyeY - 0.01, minZ, maxX, eyeY + 0.01, maxZ, c, thickness)
@@ -418,6 +424,8 @@ object HitboxRenderer {
         if (config.showViewRay) {
             clamping = false
             val c = tint(entity, HitboxElement.VIEW_RAY, hover, iframe, pick(iframe, hover, config.viewRayIframeArgb, config.viewRayHoverArgb, config.viewRayArgb))
+            //? if = 1.8.9
+            //depthRun(c ushr 24 == 255)
             val view = entity.getViewVector(partialTicks)
             val ax = px - camX
             val az = pz - camZ
@@ -856,8 +864,19 @@ object HitboxRenderer {
 
     private fun take(): FogPoly = if (spare.isEmpty()) FogPoly() else spare.removeAt(spare.size - 1)
 
-    //? if = 1.8.9
-    //private val quadData = IntArray(16)
+    //? if = 1.8.9 {
+    /*private val quadData = IntArray(16)
+    private var depthWriting = false
+
+    private fun depthRun(write: Boolean) {
+        if (write == depthWriting) return
+        val tesselator = Tesselator.getInstance()
+        tesselator.end()
+        GlStateManager.depthMask(write)
+        depthWriting = write
+        tesselator.buffer.begin(GL11.GL_QUADS, DefaultVertexFormat.POSITION_COLOR)
+    }
+    *///?}
 
     private fun fan(vc: VertexConsumer, poly: FogPoly, argb: Int, fogged: Boolean) {
         var i = 1
@@ -950,6 +969,7 @@ object HitboxRenderer {
         GlStateManager.enableDepthTest()
         GlStateManager.depthFunc(GL11.GL_LEQUAL)
         GlStateManager.depthMask(false)
+        depthWriting = false
         GlStateManager.disableTexture()
         GlStateManager.disableLighting()
         GlStateManager.disableCull()

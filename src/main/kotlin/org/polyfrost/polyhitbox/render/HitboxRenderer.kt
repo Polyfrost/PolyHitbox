@@ -259,7 +259,7 @@ object HitboxRenderer {
         //return entity.inGround
     }
 
-    private fun drawLevel(vc: VertexConsumer) {
+    private fun drawLevel(sides: VertexConsumer, lines: VertexConsumer = sides) {
         val level = Minecraft.getInstance().level ?: return
         val player = viewer ?: return
         for (entity in level.entitiesForRendering()) {
@@ -277,7 +277,7 @@ object HitboxRenderer {
             if (culled(entity, config)) continue
             if (!vanillaVisible(entity, player)) continue
             if (entity.isInvisibleTo(player)) continue
-            drawEntity(vc, entity, config)
+            drawEntity(sides, lines, entity, config)
         }
     }
 
@@ -367,7 +367,7 @@ object HitboxRenderer {
         return result
     }
 
-    private fun drawEntity(vc: VertexConsumer, entity: Entity, config: HitboxConfig) {
+    private fun drawEntity(sides: VertexConsumer, lines: VertexConsumer, entity: Entity, config: HitboxConfig) {
         val delta = partialTicks.toDouble()
         val px = Mth.lerp(delta, entity.xo, entity.x)
         val py = Mth.lerp(delta, entity.yo, entity.y)
@@ -401,19 +401,19 @@ object HitboxRenderer {
         if (config.showSide) {
             val c = tint(entity, HitboxElement.SIDE, hover, iframe, pick(iframe, hover, config.sideIframeArgb, config.sideHoverArgb, config.sideArgb))
             classifyFog(minX, minY, minZ, maxX, maxY, maxZ, 0f)
-            fillBox(vc, minX, minY, minZ, maxX, maxY, maxZ, c)
+            fillBox(sides, minX, minY, minZ, maxX, maxY, maxZ, c)
         }
         if (config.showOutline) {
             val c = tint(entity, HitboxElement.OUTLINE, hover, iframe, pick(iframe, hover, config.outlineIframeArgb, config.outlineHoverArgb, config.outlineArgb))
             val thickness = config.outlineThickness
             classifyFog(minX, minY, minZ, maxX, maxY, maxZ, thickness)
-            styledBox(vc, config, minX, minY, minZ, maxX, maxY, maxZ, c, thickness)
+            styledBox(lines, config, minX, minY, minZ, maxX, maxY, maxZ, c, thickness)
         }
         if (config.showEyeHeight) {
             val c = tint(entity, HitboxElement.EYE_HEIGHT, hover, iframe, pick(iframe, hover, config.eyeHeightIframeArgb, config.eyeHeightHoverArgb, config.eyeHeightArgb))
             val thickness = config.eyeHeightThickness
             classifyFog(minX, eyeY - 0.01, minZ, maxX, eyeY + 0.01, maxZ, thickness)
-            styledBox(vc, config, minX, eyeY - 0.01, minZ, maxX, eyeY + 0.01, maxZ, c, thickness)
+            styledBox(lines, config, minX, eyeY - 0.01, minZ, maxX, eyeY + 0.01, maxZ, c, thickness)
         }
         if (config.showViewRay) {
             clamping = false
@@ -422,7 +422,7 @@ object HitboxRenderer {
             val ax = px - camX
             val az = pz - camZ
             viewRay(
-                vc, config,
+                lines, config,
                 ax, eyeY, az,
                 ax + view.x * VIEW_RAY_LENGTH, eyeY + view.y * VIEW_RAY_LENGTH, az + view.z * VIEW_RAY_LENGTH,
                 c, config.viewRayThickness,
@@ -937,34 +937,38 @@ object HitboxRenderer {
             else -> return
         }
         if (entity.isInvisibleTo(player)) return
-        drawEntity(buffer.getBuffer(quadsType()), entity, config)
+        val vc = buffer.getBuffer(quadsType())
+        drawEntity(vc, vc, entity, config)
     }
     *///?} else {
-    /*fun renderHitboxes(cull: Frustum?) {
+    /*private val sideTesselator = Tesselator(0x40000)
+
+    fun renderHitboxes(cull: Frustum?) {
         refreshBlockCache()
         if (!beginFrame(cull)) return
-        val tesselator = Tesselator.getInstance()
-        val buffer = tesselator.buffer
+        val lineTesselator = Tesselator.getInstance()
         GlStateManager.pushMatrix()
         GlStateManager.translated(eyeOffsetX, eyeOffsetY, eyeOffsetZ)
         GlStateManager.enableDepthTest()
         GlStateManager.depthFunc(GL11.GL_LEQUAL)
-        GlStateManager.depthMask(false)
         GlStateManager.disableTexture()
         GlStateManager.disableLighting()
         GlStateManager.disableCull()
         GlStateManager.disableAlphaTest()
         GlStateManager.enableBlend()
         GlStateManager.blendFuncSeparate(770, 771, 1, 0)
-        buffer.begin(GL11.GL_QUADS, DefaultVertexFormat.POSITION_COLOR)
-        drawLevel(buffer)
-        tesselator.end()
+        sideTesselator.buffer.begin(GL11.GL_QUADS, DefaultVertexFormat.POSITION_COLOR)
+        lineTesselator.buffer.begin(GL11.GL_QUADS, DefaultVertexFormat.POSITION_COLOR)
+        drawLevel(sideTesselator.buffer, lineTesselator.buffer)
+        GlStateManager.depthMask(false)
+        sideTesselator.end()
+        GlStateManager.depthMask(true)
+        lineTesselator.end()
         GlStateManager.disableBlend()
         GlStateManager.enableAlphaTest()
         GlStateManager.enableCull()
         GlStateManager.enableLighting()
         GlStateManager.enableTexture()
-        GlStateManager.depthMask(true)
         GlStateManager.popMatrix()
     }
     *///?}

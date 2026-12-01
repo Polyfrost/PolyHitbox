@@ -38,6 +38,8 @@ object ModConfig : Config(
 
     var retainToggle = true
 
+    var hidden = false
+
     var toggleKeybind: OneConfigKeybind = defaultToggleKeybind()
 
     private fun defaultToggleKeybind(): OneConfigKeybind = KeybindHelper.builder()
@@ -45,7 +47,9 @@ object ModConfig : Config(
         .action { pressed: Boolean ->
             // Rebinding through the settings UI swaps in a keybind that is not screen aware
             // so we check here instead of in the keybind itself
-            if (pressed && enabled && Platform.screen().current<Any?>() == null) toggled = !toggled
+            if (pressed && enabled && Platform.screen().current<Any?>() == null) {
+                if (HitboxCategory.anyToggled()) toggled = !toggled else hidden = !hidden
+            }
             true
         }
         .build()
@@ -194,7 +198,8 @@ object ModConfig : Config(
         val toggleKeybindProp: Property<OneConfigKeybind>? = if (isDefault) {
             keybind(
                 "toggleKeybind", "Toggle Keybind",
-                "Switches the hitboxes using the \"Toggled\" show condition on and off.",
+                "Switches the hitboxes using the \"Toggled\" show condition on and off. " +
+                    "If no category uses \"Toggled\", hides and shows all hitboxes instead.",
                 { toggleKeybind }, { toggleKeybind = it }, defaultToggleKeybind(), tab, globalSub,
             )
         } else {
@@ -313,7 +318,7 @@ object ModConfig : Config(
         cardParts.forEach { tree.put(it) }
 
         val toggles = listOfNotNull(toggleKeybindProp, retainToggleProp)
-        toggleProps.addAll(toggles)
+        retainToggleProp?.let { toggleProps.add(it) }
         if (enableProp != null) {
             hideInF1Prop?.addDisplayCondition(enableProp, true)
             thinWithDistanceProp?.addDisplayCondition(enableProp, true)
@@ -325,7 +330,7 @@ object ModConfig : Config(
             showCondition.addDisplayCondition(p, false)
             visuals.forEach { it.addDisplayCondition(p, false) }
         }
-        toggles.forEach { p -> p.addDisplayCondition(Supplier { shown(HitboxCategory.anyToggled()) }) }
+        retainToggleProp?.addDisplayCondition(Supplier { shown(HitboxCategory.anyToggled()) })
         showCondition.addCallback(Predicate<Int> { revaluateToggleProps(); false })
         overrideProp?.addCallback(Predicate<Boolean> { revaluateToggleProps(); false })
         dashFactor.addDisplayCondition(Supplier { shown(cfg().lineMode == HitboxConfig.DASHED) })

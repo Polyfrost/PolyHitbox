@@ -13,7 +13,7 @@ class HitboxConfig {
     }
 
     // 0 Always 1 Toggled 2 Hovered 3 Never
-    var showCondition = 1
+    var showCondition = 0
 
     var showGrounded = true
 

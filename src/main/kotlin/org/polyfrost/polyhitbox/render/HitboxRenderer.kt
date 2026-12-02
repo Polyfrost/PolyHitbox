@@ -122,7 +122,7 @@ object HitboxRenderer {
 
     private fun active(): Boolean =
         ModConfig.enabled &&
-        !(ModConfig.hidden && !HitboxCategory.anyToggled()) &&
+        !(ModConfig.toggled && !HitboxCategory.anyToggled()) &&
         // reduced debug info hides vanilla hitboxes on Minecraft 1.10 and above
         //? if > 1.8.9
         !Minecraft.getInstance().showOnlyReducedInfo() &&

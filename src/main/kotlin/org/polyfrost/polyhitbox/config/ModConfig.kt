@@ -34,11 +34,9 @@ object ModConfig : Config(
 
     var accurateHitboxes = true
 
-    var toggled = true
+    var toggled = false
 
     var retainToggle = true
-
-    var hidden = false
 
     var toggleKeybind: OneConfigKeybind = defaultToggleKeybind()
 
@@ -47,14 +45,10 @@ object ModConfig : Config(
         .action { pressed: Boolean ->
             // Rebinding through the settings UI swaps in a keybind that is not screen aware
             // so we check here instead of in the keybind itself
-            if (pressed && enabled && Platform.screen().current<Any?>() == null) {
-                if (HitboxCategory.anyToggled()) toggled = !toggled else hidden = !hidden
-            }
+            if (pressed && enabled && Platform.screen().current<Any?>() == null) toggled = !toggled
             true
         }
         .build()
-
-    private val toggleProps = ArrayList<Property<*>>()
 
     init {
         preload()
@@ -120,7 +114,6 @@ object ModConfig : Config(
 
     override fun makeTree(): Tree {
         val tree = Tree.tree(id)
-        toggleProps.clear()
         for (category in HitboxCategory.entries) {
             addCategory(tree, category)
         }
@@ -318,7 +311,6 @@ object ModConfig : Config(
         cardParts.forEach { tree.put(it) }
 
         val toggles = listOfNotNull(toggleKeybindProp, retainToggleProp)
-        retainToggleProp?.let { toggleProps.add(it) }
         if (enableProp != null) {
             hideInF1Prop?.addDisplayCondition(enableProp, true)
             thinWithDistanceProp?.addDisplayCondition(enableProp, true)
@@ -330,9 +322,6 @@ object ModConfig : Config(
             showCondition.addDisplayCondition(p, false)
             visuals.forEach { it.addDisplayCondition(p, false) }
         }
-        retainToggleProp?.addDisplayCondition(Supplier { shown(HitboxCategory.anyToggled()) })
-        showCondition.addCallback(Predicate<Int> { revaluateToggleProps(); false })
-        overrideProp?.addCallback(Predicate<Boolean> { revaluateToggleProps(); false })
         dashFactor.addDisplayCondition(Supplier { shown(cfg().lineMode == HitboxConfig.DASHED) })
         lineStyle.addCallback(Predicate<Int> { dashFactor.revaluateDisplay(); false })
     }
@@ -344,10 +333,6 @@ object ModConfig : Config(
                 is Property<*> -> node.revaluateDisplay()
             }
         }
-    }
-
-    private fun revaluateToggleProps() {
-        for (prop in toggleProps) prop.revaluateDisplay()
     }
 
     private fun shown(condition: Boolean): Display = if (condition) Display.SHOWN else Display.HIDDEN

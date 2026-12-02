@@ -11,6 +11,28 @@ import net.minecraft.client.Minecraft
 //import net.minecraft.client.renderer.MultiBufferSource
 //? if >=26.2
 import net.minecraft.client.renderer.SubmitNodeCollector
+//? if = 26.1 {
+/*import com.mojang.blaze3d.pipeline.BlendFunction
+import com.mojang.blaze3d.pipeline.ColorTargetState
+import com.mojang.blaze3d.pipeline.DepthStencilState
+import com.mojang.blaze3d.pipeline.RenderPipeline
+import com.mojang.blaze3d.shaders.UniformType
+import com.mojang.blaze3d.vertex.DefaultVertexFormat
+import com.mojang.blaze3d.vertex.VertexFormat
+import net.minecraft.client.renderer.rendertype.RenderSetup
+import net.minecraft.client.renderer.rendertype.RenderType
+import net.minecraft.resources.Identifier
+*///?} elif = 1.21.11 {
+/*import com.mojang.blaze3d.pipeline.BlendFunction
+import com.mojang.blaze3d.pipeline.RenderPipeline
+import com.mojang.blaze3d.platform.DepthTestFunction
+import com.mojang.blaze3d.shaders.UniformType
+import com.mojang.blaze3d.vertex.DefaultVertexFormat
+import com.mojang.blaze3d.vertex.VertexFormat
+import net.minecraft.client.renderer.rendertype.RenderSetup
+import net.minecraft.client.renderer.rendertype.RenderType
+import net.minecraft.resources.Identifier
+*///?}
 import net.minecraft.client.renderer.culling.Frustum
 //? if >=1.21.11 {
 import net.minecraft.client.renderer.rendertype.RenderTypes
@@ -205,7 +227,9 @@ object HitboxRenderer {
         (Minecraft.getInstance().gameRenderer as FovAccessor).`polyhitbox$fov`(partialTicks, true)
     *///?}
 
-    //? if >=1.21.11 {
+    //? if >=1.21.11 && <26.2 {
+    /*private fun quadsType() = hitboxQuads
+    *///?} elif >=1.21.11 {
     private fun quadsType() = RenderTypes.debugQuads()
     //?} elif >1.8.9 {
     /*private fun quadsType() = RenderType.debugQuads()
@@ -890,6 +914,43 @@ object HitboxRenderer {
         quadData[o + 3] = (color and 0xFF00FF00.toInt()) or (color ushr 16 and 0xFF) or (color and 0xFF shl 16)
         *///?}
     }
+
+    //? if = 26.1 {
+    /*private val hitboxQuads: RenderType = RenderType.create(
+        "polyhitbox_quads",
+        RenderSetup.builder(
+            RenderPipeline.builder()
+                .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+                .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+                .withLocation(Identifier.fromNamespaceAndPath("polyhitbox", "pipeline/hitbox_quads"))
+                .withVertexShader("core/position_color")
+                .withFragmentShader("core/position_color")
+                .withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT))
+                .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
+                .withDepthStencilState(DepthStencilState.DEFAULT)
+                .withCull(false)
+                .build()
+        ).sortOnUpload().createRenderSetup()
+    )
+    *///?} elif = 1.21.11 {
+    /*private val hitboxQuads: RenderType = RenderType.create(
+        "polyhitbox_quads",
+        RenderSetup.builder(
+            RenderPipeline.builder()
+                .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+                .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+                .withLocation(Identifier.fromNamespaceAndPath("polyhitbox", "pipeline/hitbox_quads"))
+                .withVertexShader("core/position_color")
+                .withFragmentShader("core/position_color")
+                .withBlend(BlendFunction.TRANSLUCENT)
+                .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
+                .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+                .withDepthWrite(true)
+                .withCull(false)
+                .build()
+        ).sortOnUpload().createRenderSetup()
+    )
+    *///?}
 
     //? if >=26.2 {
     private val identityPose = PoseStack()

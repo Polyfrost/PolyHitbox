@@ -27,6 +27,7 @@ private const val HIGH = 0
 private const val MID = 1
 private const val LOW = 2
 
+private const val ALWAYS = 0
 private const val TOGGLED = 1
 private const val NEVER = 3
 
@@ -80,12 +81,14 @@ enum class HitboxCategory(
         fun effective(matched: HitboxConfig): HitboxConfig =
             if (matched.override) matched else DEFAULT.config
 
-        fun anyToggled(): Boolean = all.any { effective(it.config).showCondition == TOGGLED }
-
         fun anythingVisible(): Boolean {
             for (category in all) {
                 val cfg = effective(category.config)
-                if (cfg.showCondition == NEVER) continue
+                when (cfg.showCondition) {
+                    ALWAYS -> if (ModConfig.hideAll) continue
+                    TOGGLED -> if (!ModConfig.toggled) continue
+                    NEVER -> continue
+                }
                 if (!cfg.showSide && !cfg.showOutline && !cfg.showEyeHeight && !cfg.showViewRay) continue
                 return true
             }

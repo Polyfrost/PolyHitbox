@@ -109,6 +109,7 @@ object HitboxRenderer {
     private var viewer: Player? = null
     private var selfInFirstPerson: Entity? = null
     private var toggled = false
+    private var hideAll = false
     private var colorProviders: Array<HitboxColorProvider> = emptyArray()
 
     private var offX = 0.0
@@ -232,6 +233,7 @@ object HitboxRenderer {
         viewer = player
         selfInFirstPerson = if (mc.options.cameraType.isFirstPerson) mc.cameraEntity else null
         toggled = ModConfig.toggled
+        hideAll = ModConfig.hideAll
         colorProviders = HitboxColors.snapshot()
         return true
     }
@@ -268,7 +270,7 @@ object HitboxRenderer {
             val config = HitboxCategory.effective(matched)
             if (!config.showSide && !config.showOutline && !config.showEyeHeight && !config.showViewRay) continue
             when (config.showCondition) {
-                0 -> {}
+                0 -> if (hideAll) continue
                 1 -> if (!toggled) continue
                 2 -> if (entity !== hovered) continue
                 else -> continue
@@ -931,7 +933,7 @@ object HitboxRenderer {
         val config = HitboxCategory.effective(matched)
         if (!config.showSide && !config.showOutline && !config.showEyeHeight && !config.showViewRay) return
         when (config.showCondition) {
-            0 -> {}
+            0 -> if (hideAll) return
             1 -> if (!toggled) return
             2 -> if (entity !== hovered) return
             else -> return

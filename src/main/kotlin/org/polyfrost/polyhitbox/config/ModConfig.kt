@@ -168,8 +168,8 @@ object ModConfig : Config(
 
         val thinWithDistanceProp: Property<Boolean>? = if (isDefault) {
             switch(
-                "thinWithDistance", "Thin Lines with Distance",
-                "Keep the hitbox width consistent across distances.",
+                "thinWithDistance", "Thinner Lines Far Away",
+                "Lines get thinner the farther away the hitbox is. When off, lines keep the same width on screen.",
                 { thinWithDistance }, { thinWithDistance = it }, tab, globalSub,
             )
         } else {
@@ -222,7 +222,7 @@ object ModConfig : Config(
             arrayOf("Normal", "Dashed"), tab, sub,
         )
         val dashFactor = sliderInt(
-            "${key}_dashFactor", "Dash Factor", "",
+            "${key}_dashFactor", "Dash Length", "How long each dash is.",
             { cfg().dashFactor }, { cfg().dashFactor = it }, 1f, 20f, 1f, tab, sub,
         )
         val drawOverEntity = switch(
@@ -233,29 +233,29 @@ object ModConfig : Config(
         )
         val hoverColor = switch("${key}_hoverColor", "Different Color on Hover", "", { cfg().hoverColor }, { cfg().hoverColor = it }, tab, sub)
         val iframeColor = switch(
-            "${key}_iframeColor", "Different Color in I-Frames",
-            "Use separate colors while the entity is in its invulnerability frames (i-frames) from a " +
-                "recent hit, so you can see when it can be damaged again. Takes priority over the hover colors.",
+            "${key}_iframeColor", "Different Color After a Hit",
+            "Use other colors for a short time after the entity is hit, while it cannot take damage, " +
+                "so you can see when it can be damaged again. Takes priority over the hover colors.",
             { cfg().iframeColor }, { cfg().iframeColor = it }, tab, sub,
         )
 
         val sideColor = color("${key}_sideColor", "Side Color", { cfg().sideColor }, { cfg().sideColor = it }, tab, sub)
         val sideHoverColor = color("${key}_sideHoverColor", "Hovered Side Color", { cfg().sideHoverColor }, { cfg().sideHoverColor = it }, tab, sub)
-        val sideIframeColor = color("${key}_sideIframeColor", "I-Frame Side Color", { cfg().sideIframeColor }, { cfg().sideIframeColor = it }, tab, sub)
+        val sideIframeColor = color("${key}_sideIframeColor", "After-Hit Side Color", { cfg().sideIframeColor }, { cfg().sideIframeColor = it }, tab, sub)
 
         val outlineColor = color("${key}_outlineColor", "Outline Color", { cfg().outlineColor }, { cfg().outlineColor = it }, tab, sub)
         val outlineHoverColor = color("${key}_outlineHoverColor", "Hovered Outline Color", { cfg().outlineHoverColor }, { cfg().outlineHoverColor = it }, tab, sub)
-        val outlineIframeColor = color("${key}_outlineIframeColor", "I-Frame Outline Color", { cfg().outlineIframeColor }, { cfg().outlineIframeColor = it }, tab, sub)
+        val outlineIframeColor = color("${key}_outlineIframeColor", "After-Hit Outline Color", { cfg().outlineIframeColor }, { cfg().outlineIframeColor = it }, tab, sub)
         val outlineThickness = sliderFloat("${key}_outlineThickness", "Outline Thickness", THICKNESS_DESC, { cfg().outlineThickness }, { cfg().outlineThickness = it }, THICKNESS_MIN, THICKNESS_MAX, THICKNESS_STEP, tab, sub)
 
         val eyeHeightColor = color("${key}_eyeHeightColor", "Eye Height Color", { cfg().eyeHeightColor }, { cfg().eyeHeightColor = it }, tab, sub)
         val eyeHeightHoverColor = color("${key}_eyeHeightHoverColor", "Hovered Eye Height Color", { cfg().eyeHeightHoverColor }, { cfg().eyeHeightHoverColor = it }, tab, sub)
-        val eyeHeightIframeColor = color("${key}_eyeHeightIframeColor", "I-Frame Eye Height Color", { cfg().eyeHeightIframeColor }, { cfg().eyeHeightIframeColor = it }, tab, sub)
+        val eyeHeightIframeColor = color("${key}_eyeHeightIframeColor", "After-Hit Eye Height Color", { cfg().eyeHeightIframeColor }, { cfg().eyeHeightIframeColor = it }, tab, sub)
         val eyeHeightThickness = sliderFloat("${key}_eyeHeightThickness", "Eye Height Thickness", THICKNESS_DESC, { cfg().eyeHeightThickness }, { cfg().eyeHeightThickness = it }, THICKNESS_MIN, THICKNESS_MAX, THICKNESS_STEP, tab, sub)
 
         val viewRayColor = color("${key}_viewRayColor", "View Ray Color", { cfg().viewRayColor }, { cfg().viewRayColor = it }, tab, sub)
         val viewRayHoverColor = color("${key}_viewRayHoverColor", "Hovered View Ray Color", { cfg().viewRayHoverColor }, { cfg().viewRayHoverColor = it }, tab, sub)
-        val viewRayIframeColor = color("${key}_viewRayIframeColor", "I-Frame View Ray Color", { cfg().viewRayIframeColor }, { cfg().viewRayIframeColor = it }, tab, sub)
+        val viewRayIframeColor = color("${key}_viewRayIframeColor", "After-Hit View Ray Color", { cfg().viewRayIframeColor }, { cfg().viewRayIframeColor = it }, tab, sub)
         val viewRayThickness = sliderFloat("${key}_viewRayThickness", "View Ray Thickness", THICKNESS_DESC, { cfg().viewRayThickness }, { cfg().viewRayThickness = it }, THICKNESS_MIN, THICKNESS_MAX, THICKNESS_STEP, tab, sub)
 
         val showOutline = lineCard(

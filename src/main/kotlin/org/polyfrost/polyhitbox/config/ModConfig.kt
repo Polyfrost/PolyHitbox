@@ -48,7 +48,8 @@ object ModConfig : Config(
             // Rebinding through the settings UI swaps in a keybind that is not screen aware
             // so we check here instead of in the keybind itself
             if (pressed && enabled && Platform.screen().current<Any?>() == null) {
-                if (HitboxCategory.anyToggled()) toggled = !toggled else hideAll = !hideAll
+                toggled = !toggled
+                hideAll = !hideAll
             }
             true
         }
@@ -195,8 +196,8 @@ object ModConfig : Config(
         val toggleKeybindProp: Property<OneConfigKeybind>? = if (isDefault) {
             keybind(
                 "toggleKeybind", "Toggle Keybind",
-                "Switches the hitboxes using the \"Toggled\" show condition on and off. " +
-                    "If no category uses \"Toggled\", hides and shows all hitboxes instead.",
+                "Switches the hitboxes using the \"Toggled\" show condition on and off, " +
+                    "and hides and shows the ones using \"Always\", like vanilla F3+B.",
                 { toggleKeybind }, { toggleKeybind = it }, defaultToggleKeybind(), tab, globalSub,
             )
         } else {
@@ -326,7 +327,6 @@ object ModConfig : Config(
             showCondition.addDisplayCondition(p, false)
             visuals.forEach { it.addDisplayCondition(p, false) }
         }
-        showCondition.addCallback(Predicate<Int> { if (it == TOGGLED) hideAll = false; false })
         dashFactor.addDisplayCondition(Supplier { shown(cfg().lineMode == HitboxConfig.DASHED) })
         lineStyle.addCallback(Predicate<Int> { dashFactor.revaluateDisplay(); false })
     }

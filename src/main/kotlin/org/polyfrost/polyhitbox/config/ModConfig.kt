@@ -52,7 +52,8 @@ object ModConfig : Config(
 
     init {
         preload()
-        if (!retainToggle) toggled = false
+        // With no Toggled category, toggled hides everything, and older versions saved it while nothing read it
+        if (!retainToggle || !HitboxCategory.anyToggled()) toggled = false
     }
 
     override fun onInitialized(tree: Tree) {
@@ -201,7 +202,7 @@ object ModConfig : Config(
         val retainToggleProp: Property<Boolean>? = if (isDefault) {
             switch(
                 "retainToggle", "Retain Toggle State",
-                "Remember whether the toggle is on across game restarts, instead of starting every session with it off.",
+                "Remember whether \"Toggled\" hitboxes are on across game restarts, instead of starting every session with them off.",
                 { retainToggle }, { retainToggle = it }, tab, globalSub,
             )
         } else {

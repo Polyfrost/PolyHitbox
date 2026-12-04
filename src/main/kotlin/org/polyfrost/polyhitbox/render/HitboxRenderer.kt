@@ -120,13 +120,15 @@ object HitboxRenderer {
     private var clampInvFar = 0.0
     private var clampSquash = 1.0
 
-    private fun active(): Boolean =
-        ModConfig.enabled &&
-        !(ModConfig.toggled && !HitboxCategory.anyToggled()) &&
-        // reduced debug info hides vanilla hitboxes on Minecraft 1.10 and above
-        //? if > 1.8.9
-        !Minecraft.getInstance().showOnlyReducedInfo() &&
-        !(ModConfig.hideInF1 && guiHidden())
+    private fun active(): Boolean {
+        if (ModConfig.hideAll && HitboxCategory.anyToggled()) ModConfig.hideAll = false
+        return ModConfig.enabled &&
+            !ModConfig.hideAll &&
+            // reduced debug info hides vanilla hitboxes on Minecraft 1.10 and above
+            //? if > 1.8.9
+            !Minecraft.getInstance().showOnlyReducedInfo() &&
+            !(ModConfig.hideInF1 && guiHidden())
+    }
 
     //? if >=26.2 {
     private fun guiHidden(): Boolean = Minecraft.getInstance().gui.hud.isHidden

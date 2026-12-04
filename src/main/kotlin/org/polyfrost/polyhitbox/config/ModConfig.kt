@@ -38,6 +38,8 @@ object ModConfig : Config(
 
     var retainToggle = true
 
+    var hideAll = false
+
     var toggleKeybind: OneConfigKeybind = defaultToggleKeybind()
 
     private fun defaultToggleKeybind(): OneConfigKeybind = KeybindHelper.builder()
@@ -45,15 +47,16 @@ object ModConfig : Config(
         .action { pressed: Boolean ->
             // Rebinding through the settings UI swaps in a keybind that is not screen aware
             // so we check here instead of in the keybind itself
-            if (pressed && enabled && Platform.screen().current<Any?>() == null) toggled = !toggled
+            if (pressed && enabled && Platform.screen().current<Any?>() == null) {
+                if (HitboxCategory.anyToggled()) toggled = !toggled else hideAll = !hideAll
+            }
             true
         }
         .build()
 
     init {
         preload()
-        // With no Toggled category, toggled hides everything, and older versions saved it while nothing read it
-        if (!retainToggle || !HitboxCategory.anyToggled()) toggled = false
+        if (!retainToggle) toggled = false
     }
 
     override fun onInitialized(tree: Tree) {
@@ -323,6 +326,7 @@ object ModConfig : Config(
             showCondition.addDisplayCondition(p, false)
             visuals.forEach { it.addDisplayCondition(p, false) }
         }
+        showCondition.addCallback(Predicate<Int> { if (it == TOGGLED) hideAll = false; false })
         dashFactor.addDisplayCondition(Supplier { shown(cfg().lineMode == HitboxConfig.DASHED) })
         lineStyle.addCallback(Predicate<Int> { dashFactor.revaluateDisplay(); false })
     }

@@ -3,7 +3,6 @@ package org.polyfrost.polyhitbox.mixin;
 import com.llamalad7.mixinextras.sugar.Local;
 //? if <1.21.11 && >1.8.9
 //import com.mojang.blaze3d.vertex.PoseStack;
-//? if != 1.21.10
 import net.minecraft.client.renderer.LevelRenderer;
 //? if <1.21.11 && >1.8.9
 //import net.minecraft.client.renderer.MultiBufferSource;
@@ -11,8 +10,6 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 //? if = 1.21.11 || = 1.21.10 || = 1.8.9
 //import net.minecraft.client.renderer.culling.Frustum;
-//? if = 1.21.10
-//import net.minecraft.client.renderer.debug.DebugRenderer;
 //? if >=26.1
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 //? if <1.21.10
@@ -63,15 +60,7 @@ public class HitboxRenderMixin {
         HitboxRenderer.INSTANCE.renderHitboxes(this.polyhitbox$frustum);
     }
 }
-*///?} elif >=1.21.10 {
-/*@Mixin(DebugRenderer.class)
-public class HitboxRenderMixin {
-    @Inject(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/culling/Frustum;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;DDDZ)V", at = @At("TAIL"))
-    private void polyhitbox$render(PoseStack poseStack, Frustum frustum, MultiBufferSource.BufferSource buffer, double camX, double camY, double camZ, boolean showChunkBorder, CallbackInfo ci) {
-        HitboxRenderer.INSTANCE.renderHitboxes(frustum);
-    }
-}*/
-//?} elif >1.8.9 {
+*///?} elif >1.8.9 {
 /*@Mixin(LevelRenderer.class)
 public class HitboxRenderMixin {
     @Inject(method = "renderLevel", at = @At("HEAD"))

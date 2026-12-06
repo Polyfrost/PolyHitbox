@@ -32,16 +32,6 @@ public class VanillaHitboxKeyMixin {
         }
     }
 }
-//?} elif >=1.21.10 {
-/*@Mixin(KeyboardHandler.class)
-public class VanillaHitboxKeyMixin {
-    @Inject(method = "handleDebugKeys(Lnet/minecraft/client/input/KeyEvent;)Z", at = @At("HEAD"), cancellable = true)
-    private void polyhitbox$suppressVanillaToggle(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
-        if (ModConfig.INSTANCE.getEnabled() && event.key() == GLFW.GLFW_KEY_B) {
-            cir.setReturnValue(true);
-        }
-    }
-}*/
 //?} elif >1.8.9 {
 /*@Mixin(KeyboardHandler.class)
 public class VanillaHitboxKeyMixin {

@@ -52,10 +52,6 @@ val modmenuVersion = when {
     sc.current.parsed >= "26.2" -> "20.0.0-beta.4"
     sc.current.parsed >= "26.1" -> "18.0.0-beta.1"
     sc.current.parsed >= "1.21.11" -> "17.0.0"
-    sc.current.parsed >= "1.21.9" -> "16.0.1"
-    sc.current.parsed >= "1.21.6" -> "15.0.2"
-    sc.current.parsed >= "1.21.5" -> "14.0.2"
-    sc.current.parsed >= "1.21.4" -> "13.0.4"
     sc.current.version == "1.8.9" -> "0.5.0+mc1.8.9"
     else -> "11.0.4"
 }

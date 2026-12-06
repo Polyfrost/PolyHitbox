@@ -92,16 +92,11 @@ object HitboxFog {
     private var cylinder = false
 
     fun beginFrame() {
-        //? if >=1.21.4 {
-        val fog = RenderSystem.getShaderFog()
-        capture(fog.red, fog.green, fog.blue, fog.alpha, fog.start, fog.end, fog.shape == FogShape.CYLINDER)
-        //?} else {
-        /*val color = RenderSystem.getShaderFogColor()
+        val color = RenderSystem.getShaderFogColor()
         capture(
             color[0], color[1], color[2], color[3],
             RenderSystem.getShaderFogStart(), RenderSystem.getShaderFogEnd(), RenderSystem.getShaderFogShape() == FogShape.CYLINDER,
         )
-        *///?}
     }
 
     fun capture(red: Float, green: Float, blue: Float, alpha: Float, start: Float, end: Float, cylinder: Boolean) {

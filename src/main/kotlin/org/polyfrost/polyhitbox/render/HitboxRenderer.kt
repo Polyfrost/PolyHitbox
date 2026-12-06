@@ -85,6 +85,9 @@ object HitboxRenderer {
 
     private const val CONTACT = 1.0e-4
 
+    // Matches vanilla rendertype_lines.vsh (VIEW_SHRINK = 1 - 1/256) + VIEW_OFFSET_Z_LAYERING (1 - 1/4096)
+    internal const val VIEW_OFFSET_SCALE = (1.0 - 1.0 / 256.0) * (1.0 - 1.0 / 4096.0)
+
     // The pulled path widens with distance, so a far box (e.g. one lerping across a teleport) would scan billions of blocks
     private const val MAX_PULL_SCAN = 1L shl 16
 
@@ -116,6 +119,7 @@ object HitboxRenderer {
     private var offZ = 0.0
 
     private var clamping = false
+    private var lineLayering = false
     private var clampInvTarget = 0.0
     private var clampInvFar = 0.0
     private var clampSquash = 1.0
@@ -399,10 +403,12 @@ object HitboxRenderer {
         clamping = config.drawOverEntity && setClamp(config, minX, minY, minZ, maxX, maxY, maxZ)
 
         if (config.showSide) {
+            lineLayering = false
             val c = tint(entity, HitboxElement.SIDE, hover, iframe, pick(iframe, hover, config.sideIframeArgb, config.sideHoverArgb, config.sideArgb))
             classifyFog(minX, minY, minZ, maxX, maxY, maxZ, 0f)
             fillBox(vc, minX, minY, minZ, maxX, maxY, maxZ, c)
         }
+        lineLayering = true
         if (config.showOutline) {
             val c = tint(entity, HitboxElement.OUTLINE, hover, iframe, pick(iframe, hover, config.outlineIframeArgb, config.outlineHoverArgb, config.outlineArgb))
             val thickness = config.outlineThickness
@@ -428,6 +434,7 @@ object HitboxRenderer {
                 c, config.viewRayThickness,
             )
         }
+        lineLayering = false
     }
 
     internal fun viewRay(
@@ -435,8 +442,10 @@ object HitboxRenderer {
         ax: Double, ay: Double, az: Double, bx: Double, by: Double, bz: Double,
         argb: Int, thickness: Float,
     ) {
+        lineLayering = true
         classifyFog(min(ax, bx), min(ay, by), min(az, bz), max(ax, bx), max(ay, by), max(az, bz), thickness)
         styledEdge(vc, config, ax, ay, az, bx, by, bz, argb, thickness)
+        lineLayering = false
     }
 
     private fun styledBox(
@@ -878,7 +887,8 @@ object HitboxRenderer {
         val z = poly.z[i]
         // Fog uses the true position to make sure drawing over the entity doesn't bypass fog
         val color = if (fogged) HitboxFog.apply(poly.a[i], poly.b[i], argb) else argb
-        val scale = if (clamping) depthScale(x, y, z) else 1.0
+        val baseScale = if (clamping) depthScale(x, y, z) else 1.0
+        val scale = if (lineLayering) min(baseScale, VIEW_OFFSET_SCALE) else baseScale
         //? if > 1.8.9 {
         vc.addVertex((x * scale).toFloat(), (y * scale).toFloat(), (z * scale).toFloat()).setColor(color)
         //?} else {

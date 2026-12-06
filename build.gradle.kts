@@ -81,7 +81,7 @@ repositories {
     strictMaven("https://www.cursemaven.com", "CurseForge", "curse.maven")
     strictMaven("https://api.modrinth.com/maven", "Modrinth", "maven.modrinth")
     strictMaven("https://maven.cloverclient.com/releases", "CloverClient", "pl.tomgirl")
-    strictMaven("https://maven.pkg.jetbrains.space/public/p/compose/dev", "JetBrains Compose Dev", "org.jetbrains.skiko")
+    strictMaven("https://redirector.kotlinlang.org/maven/compose-dev", "JetBrains Compose Dev", "org.jetbrains.skiko")
 }
 
 dependencies {

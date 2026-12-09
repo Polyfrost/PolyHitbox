@@ -49,6 +49,7 @@ val compatibleVersions: List<String> = sc.properties.rawOrNull("mod", "mc_releas
     ?.asList().orEmpty().map { it.toString() }
 
 val modmenuVersion = when {
+    sc.current.parsed >= "26.4" -> "22.0.0-beta.2"
     sc.current.parsed >= "26.2" -> "20.0.0-beta.4"
     sc.current.parsed >= "26.1" -> "18.0.0-beta.1"
     sc.current.parsed >= "1.21.11" -> "17.0.0"

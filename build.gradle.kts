@@ -107,6 +107,9 @@ dependencies {
     }
 
     modCompileOnly("com.terraformersmc:modmenu:$modmenuVersion") { isTransitive = false }
+    sc.properties.getOrNull<String>("deps.iris")?.let {
+        modCompileOnly("maven.modrinth:iris:$it") { isTransitive = false }
+    }
 
     testImplementation("org.junit.jupiter:junit-jupiter:${sc.properties.get<String>("deps.junit")}")
     testImplementation("net.fabricmc:fabric-loader-junit:$loaderversion")

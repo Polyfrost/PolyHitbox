@@ -28,24 +28,29 @@ deps.fabric_api = "0.116.13+1.21.1"
 mod.mc_compat = "1.21.11"
 mod.mc_releases = ["1.21.11"]
 deps.fabric_api = "0.141.4+1.21.11"
+deps.iris = "1.10.8+1.21.11-fabric"
 
 ["26.1"]
 mod.mc_compat = "~26.1"
 mod.mc_releases = ["26.1", "26.1.1", "26.1.2"]
 deps.fabric_api = "0.145.1+26.1"
+deps.iris = "1.11.4+26.1-fabric"
 
 ["26.2"]
 mod.mc_compat = "~26.2"
 mod.mc_releases = ["26.2"]
 deps.fabric_api = "0.154.1+26.2"
+deps.iris = "1.11.4+26.2-fabric"
 
 ["26.3"]
 mod.mc_compat = "~26.3"
 mod.mc_releases = ["26.3"]
 deps.fabric_api = "0.160.3+26.3"
+deps.iris = "1.11.7+26.3-fabric"
 
 ["26.4"]
 mod.mc_compat = "~26.4"
 mod.mc_releases = ["26.4"]
 deps.fabric_loader = "0.20.1"
 deps.fabric_api = "0.169.2+26.4"
+deps.iris = "1.12.4+26.4-fabric"

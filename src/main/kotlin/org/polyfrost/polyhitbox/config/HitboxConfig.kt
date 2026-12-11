@@ -30,12 +30,12 @@ class HitboxConfig {
 
     var showSide = false
     var sideColor: PolyColor = PolyColor.rgba(255, 255, 255, 63)
-    var sideHoverColor: PolyColor = PolyColor.rgba(85, 255, 85, 63)
+    var sideHoverColor: PolyColor = PolyColor.rgba(255, 85, 85, 63)
     var sideIframeColor: PolyColor = PolyColor.rgba(255, 85, 85, 63)
 
     var showOutline = true
     var outlineColor: PolyColor = PolyColor.rgba(255, 255, 255, 255)
-    var outlineHoverColor: PolyColor = PolyColor.rgba(85, 255, 85, 255)
+    var outlineHoverColor: PolyColor = PolyColor.rgba(255, 85, 85, 255)
     var outlineIframeColor: PolyColor = PolyColor.rgba(255, 85, 85, 255)
     var outlineThickness = 1f
 

@@ -26,6 +26,9 @@ import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.client.renderer.RenderPipelines
 *///?}
 //? if >=1.21.11 {
+import net.fabricmc.loader.api.FabricLoader
+import net.irisshaders.iris.api.v0.IrisApi
+import net.irisshaders.iris.api.v0.IrisProgram
 import net.minecraft.client.renderer.rendertype.RenderSetup
 import net.minecraft.client.renderer.rendertype.RenderType
 import net.minecraft.resources.Identifier
@@ -40,8 +43,11 @@ internal object HitboxRenderTypes {
 
     val translucent: RenderType by lazy { create("translucent", false) }
 
+    private val irisLoaded = FabricLoader.getInstance().isModLoaded("iris")
+
     private fun create(name: String, opaque: Boolean): RenderType {
         val pipeline = pipeline(Identifier.fromNamespaceAndPath("polyhitbox", "pipeline/$name"), opaque)
+        assignToIris(pipeline)
         // Order independent transparency keeps vanilla's debug quads
         //? if >=26.4 {
         val setup = RenderSetup.builder { stage ->
@@ -54,6 +60,12 @@ internal object HitboxRenderTypes {
         *///?}
         if (!opaque) setup.sortOnUpload()
         return RenderType.create("polyhitbox_$name", setup.createRenderSetup())
+    }
+
+    private fun assignToIris(pipeline: RenderPipeline) {
+        if (!irisLoaded) return
+        val api = IrisApi.getInstance()
+        if (api.minorApiRevision >= 3) api.assignPipeline(pipeline, IrisProgram.BASIC)
     }
     //?} elif >1.8.9 {
     /*val opaque: RenderType get() = RenderType.debugQuads()

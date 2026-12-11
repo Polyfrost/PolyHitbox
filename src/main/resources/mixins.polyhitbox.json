@@ -6,7 +6,6 @@
   "refmap": "mixins.polyhitbox.refmap.json",
   "client": [
     "BlockCacheMixin",
-    "CameraMatricesAccessor",
     "FogCaptureMixin",
     "FovAccessor",
     "HitboxRenderMixin",

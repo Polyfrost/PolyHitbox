@@ -15,8 +15,6 @@ import net.minecraft.client.renderer.state.level.LevelRenderState;
 //? if <1.21.10
 //import net.minecraft.world.entity.Entity;
 import org.polyfrost.polyhitbox.render.HitboxRenderer;
-//? if = 1.8.9
-//import org.polyfrost.polyhitbox.render.CeraHitboxOverlay;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -80,7 +78,7 @@ public class HitboxRenderMixin {
 public class HitboxRenderMixin {
     @Inject(method = "renderEntities(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/culling/Frustum;F)V", at = @At("TAIL"))
     private void polyhitbox$render(Entity camera, Frustum frustum, float partialTicks, CallbackInfo ci) {
-        CeraHitboxOverlay.submit(frustum);
+        HitboxRenderer.INSTANCE.renderHitboxes(frustum);
     }
 }*/
 //?}

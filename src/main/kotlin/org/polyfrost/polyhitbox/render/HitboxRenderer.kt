@@ -55,7 +55,7 @@ import kotlin.math.tan
 import net.minecraft.util.Util
 //? if = 1.8.9 {
 /*import net.minecraft.client.render.platform.GlStateManager
-import net.minecraft.client.render.platform.MemoryTracker
+import org.polyfrost.polyhitbox.mixin.CameraMatricesAccessor
 import net.minecraft.client.render.vertex.DefaultVertexFormat
 import net.minecraft.client.render.vertex.Tesselator
 import org.lwjgl.opengl.GL11
@@ -156,16 +156,14 @@ object HitboxRenderer {
         fwdZ = forward.z.toDouble()
     }
     *///?} else {
-    /*private val modelView = MemoryTracker.createFloatBuffer(16)
-
-    private var eyeOffsetX = 0.0
+    /*private var eyeOffsetX = 0.0
     private var eyeOffsetY = 0.0
     private var eyeOffsetZ = 0.0
 
     // 1.8.9 bakes the eye offset, third person and bobbing into the modelview
     private fun readCamera(camera: Entity) {
-        GlStateManager.getFloat(GL11.GL_MODELVIEW_MATRIX, modelView)
-        val m = modelView
+        // Camera.setup's copy of the modelview, which matches GL here and in CeraHitboxOverlay.flush
+        val m = CameraMatricesAccessor.`polyhitbox$modelView`()
         val tx = m.get(12).toDouble()
         val ty = m.get(13).toDouble()
         val tz = m.get(14).toDouble()

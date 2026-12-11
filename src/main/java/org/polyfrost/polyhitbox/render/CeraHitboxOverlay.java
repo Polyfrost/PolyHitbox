@@ -2,7 +2,9 @@ package org.polyfrost.polyhitbox.render;
 
 //? if = 1.8.9 {
 /*import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
+import org.polyfrost.polyhitbox.mixin.CameraMatricesAccessor;
 import org.lwjgl.opengl.GL11;
 
 import java.lang.invoke.MethodHandle;
@@ -39,20 +41,30 @@ public final class CeraHitboxOverlay {
         }
         if (CERA.isShadowPass()) return;
 
-        MODEL.clear();
-        PROJECTION.clear();
-        GL11.glGetFloatv(GL11.GL_MODELVIEW_MATRIX, MODEL);
-        GL11.glGetFloatv(GL11.GL_PROJECTION_MATRIX, PROJECTION);
+        // Copied now because Cera's shadow pass runs Camera.setup again with its own matrices
+        copy(CameraMatricesAccessor.polyhitbox$modelView(), MODEL);
+        if (Minecraft.getInstance().options.anaglyph) {
+            // Vanilla rebuilds the projection without the eye shift after Camera.setup
+            PROJECTION.clear();
+            GL11.glGetFloatv(GL11.GL_PROJECTION_MATRIX, PROJECTION);
+        } else {
+            copy(CameraMatricesAccessor.polyhitbox$projection(), PROJECTION);
+        }
         pending = frustum;
         queued = true;
     }
 
+    private static void copy(FloatBuffer from, FloatBuffer to) {
+        to.clear();
+        to.put(from.duplicate().clear());
+    }
+
+    // Vanilla is in modelview mode at the hand boundary and expects to stay there
     public static void flush() {
         if (!queued) return;
         Frustum frustum = pending;
         beginPass();
 
-        int previousMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         GL11.glMatrixMode(GL11.GL_PROJECTION);
         GL11.glPushMatrix();
         try {
@@ -71,7 +83,7 @@ public final class CeraHitboxOverlay {
         } finally {
             GL11.glMatrixMode(GL11.GL_PROJECTION);
             GL11.glPopMatrix();
-            GL11.glMatrixMode(previousMode);
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
         }
     }
 

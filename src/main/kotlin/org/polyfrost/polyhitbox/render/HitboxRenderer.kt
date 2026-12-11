@@ -227,6 +227,9 @@ object HitboxRenderer {
             HitboxCategory.resolveColors()
         }
         cullFrustum = cull
+        //? if = 1.8.9 {
+        /*hovered = mc.crosshairTarget?.entity
+        *///?} else
         hovered = mc.crosshairPickEntity
         viewer = player
         selfInFirstPerson = if (mc.options.cameraType.isFirstPerson) mc.cameraEntity else null

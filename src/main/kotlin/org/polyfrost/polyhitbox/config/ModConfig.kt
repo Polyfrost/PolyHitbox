@@ -38,6 +38,8 @@ object ModConfig : Config(
 
     var retainToggle = true
 
+    var hideAll = false
+
     var toggleKeybind: OneConfigKeybind = defaultToggleKeybind()
 
     private fun defaultToggleKeybind(): OneConfigKeybind = KeybindHelper.builder()
@@ -45,12 +47,13 @@ object ModConfig : Config(
         .action { pressed: Boolean ->
             // Rebinding through the settings UI swaps in a keybind that is not screen aware
             // so we check here instead of in the keybind itself
-            if (pressed && Platform.screen().current<Any?>() == null) toggled = !toggled
+            if (pressed && enabled && Platform.screen().current<Any?>() == null) {
+                toggled = !toggled
+                hideAll = !hideAll
+            }
             true
         }
         .build()
-
-    private val toggleProps = ArrayList<Property<*>>()
 
     init {
         preload()
@@ -116,7 +119,6 @@ object ModConfig : Config(
 
     override fun makeTree(): Tree {
         val tree = Tree.tree(id)
-        toggleProps.clear()
         for (category in HitboxCategory.entries) {
             addCategory(tree, category)
         }
@@ -194,7 +196,8 @@ object ModConfig : Config(
         val toggleKeybindProp: Property<OneConfigKeybind>? = if (isDefault) {
             keybind(
                 "toggleKeybind", "Toggle Keybind",
-                "Switches the hitboxes using the \"Toggled\" show condition on and off.",
+                "Switches the hitboxes using the \"Toggled\" show condition on and off, " +
+                    "and hides and shows the ones using \"Always\", like vanilla F3+B.",
                 { toggleKeybind }, { toggleKeybind = it }, defaultToggleKeybind(), tab, globalSub,
             )
         } else {
@@ -203,7 +206,7 @@ object ModConfig : Config(
         val retainToggleProp: Property<Boolean>? = if (isDefault) {
             switch(
                 "retainToggle", "Retain Toggle State",
-                "Remember whether the toggle is on across game restarts, instead of starting every session with it off.",
+                "Remember whether \"Toggled\" hitboxes are on across game restarts, instead of starting every session with them off.",
                 { retainToggle }, { retainToggle = it }, tab, globalSub,
             )
         } else {
@@ -313,7 +316,6 @@ object ModConfig : Config(
         cardParts.forEach { tree.put(it) }
 
         val toggles = listOfNotNull(toggleKeybindProp, retainToggleProp)
-        toggleProps.addAll(toggles)
         if (enableProp != null) {
             hideInF1Prop?.addDisplayCondition(enableProp, true)
             thinWithDistanceProp?.addDisplayCondition(enableProp, true)
@@ -325,9 +327,6 @@ object ModConfig : Config(
             showCondition.addDisplayCondition(p, false)
             visuals.forEach { it.addDisplayCondition(p, false) }
         }
-        toggles.forEach { p -> p.addDisplayCondition(Supplier { shown(HitboxCategory.anyToggled()) }) }
-        showCondition.addCallback(Predicate<Int> { revaluateToggleProps(); false })
-        overrideProp?.addCallback(Predicate<Boolean> { revaluateToggleProps(); false })
         dashFactor.addDisplayCondition(Supplier { shown(cfg().lineMode == HitboxConfig.DASHED) })
         lineStyle.addCallback(Predicate<Int> { dashFactor.revaluateDisplay(); false })
     }
@@ -339,10 +338,6 @@ object ModConfig : Config(
                 is Property<*> -> node.revaluateDisplay()
             }
         }
-    }
-
-    private fun revaluateToggleProps() {
-        for (prop in toggleProps) prop.revaluateDisplay()
     }
 
     private fun shown(condition: Boolean): Display = if (condition) Display.SHOWN else Display.HIDDEN

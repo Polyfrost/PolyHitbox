@@ -4,8 +4,10 @@ import com.llamalad7.mixinextras.sugar.Local;
 //? if <1.21.11 && >1.8.9
 //import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.LevelRenderer;
-//? if <1.21.11 && >1.8.9
-//import net.minecraft.client.renderer.MultiBufferSource;
+//? if <1.21.11 && >1.8.9 {
+/*import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderBuffers;
+*///?}
 //? if >=26.2
 import net.minecraft.client.renderer.SubmitNodeCollector;
 //? if = 1.21.11 || = 1.21.10 || = 1.8.9
@@ -63,14 +65,33 @@ public class HitboxRenderMixin {
 *///?} elif >1.8.9 {
 /*@Mixin(LevelRenderer.class)
 public class HitboxRenderMixin {
+    @Shadow @Final private RenderBuffers renderBuffers;
+
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void polyhitbox$beginLevel(CallbackInfo ci) {
         HitboxRenderer.INSTANCE.refreshBlockCache();
     }
 
+    @Inject(
+        method = "renderLevel",
+        at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiling/ProfilerFiller;popPush(Ljava/lang/String;)V", args = "ldc=entities")
+    )
+    private void polyhitbox$beginEntities(CallbackInfo ci) {
+        HitboxRenderer.INSTANCE.beginEntities();
+    }
+
     @Inject(method = "renderEntity(Lnet/minecraft/world/entity/Entity;DDDFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;)V", at = @At("TAIL"))
-    private void polyhitbox$render(Entity entity, double camX, double camY, double camZ, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, CallbackInfo ci) {
-        HitboxRenderer.INSTANCE.renderEntity(entity, buffer);
+    private void polyhitbox$collect(Entity entity, double camX, double camY, double camZ, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, CallbackInfo ci) {
+        HitboxRenderer.INSTANCE.collectEntity(entity);
+    }
+
+    // After entities and block entities are flushed, so neither paints over translucent elements
+    @Inject(
+        method = "renderLevel",
+        at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiling/ProfilerFiller;popPush(Ljava/lang/String;)V", args = "ldc=destroyProgress")
+    )
+    private void polyhitbox$render(CallbackInfo ci) {
+        HitboxRenderer.INSTANCE.renderHitboxes(this.renderBuffers.bufferSource());
     }
 }*/
 //?} else {

@@ -12,11 +12,6 @@ import net.minecraft.client.Minecraft
 //? if >=26.2
 import net.minecraft.client.renderer.SubmitNodeCollector
 import net.minecraft.client.renderer.culling.Frustum
-//? if >=1.21.11 {
-import net.minecraft.client.renderer.rendertype.RenderTypes
-//?} elif >1.8.9 {
-/*import net.minecraft.client.renderer.RenderType
-*///?}
 //? if >=26.2
 import net.minecraft.client.renderer.state.level.CameraRenderState
 import net.minecraft.core.BlockPos
@@ -69,6 +64,9 @@ object HitboxRenderer {
     private const val VIEW_RAY_LENGTH = 2.0
 
     private const val CULL_MARGIN = 0.5
+
+    private const val OPAQUE_PASS = 1
+    private const val TRANSLUCENT_PASS = 2
 
     private const val EPSILON = 1.0e-12
 
@@ -210,12 +208,6 @@ object HitboxRenderer {
         (Minecraft.getInstance().gameRenderer as FovAccessor).`polyhitbox$fov`(partialTicks, true)
     *///?}
 
-    //? if >=1.21.11 {
-    private fun quadsType() = RenderTypes.debugQuads()
-    //?} elif >1.8.9 {
-    /*private fun quadsType() = RenderType.debugQuads()
-    *///?}
-
     private fun beginFrame(cull: Frustum?): Boolean {
         if (!active()) return false
         if (!HitboxCategory.anythingVisible()) return false
@@ -268,27 +260,137 @@ object HitboxRenderer {
         //return entity.inGround
     }
 
-    private fun drawLevel(vc: VertexConsumer) {
+    // Worked out once per frame so both passes agree on each element's alpha
+    private class Drawn {
+        lateinit var config: HitboxConfig
+        var passes = 0
+
+        var sideArgb = 0
+        var outlineArgb = 0
+        var eyeHeightArgb = 0
+        var viewRayArgb = 0
+
+        var minX = 0.0
+        var minY = 0.0
+        var minZ = 0.0
+        var maxX = 0.0
+        var maxY = 0.0
+        var maxZ = 0.0
+        var eyeY = 0.0
+
+        var rayStartX = 0.0
+        var rayStartZ = 0.0
+        var rayEndX = 0.0
+        var rayEndY = 0.0
+        var rayEndZ = 0.0
+
+        var clamps = false
+        var clampInvTarget = 0.0
+        var clampInvFar = 0.0
+        var clampSquash = 0.0
+
+        fun color(argb: Int): Int {
+            passes = passes or passOf(argb)
+            return argb
+        }
+    }
+
+    private val drawn = ArrayList<Drawn>()
+    private var drawnCount = 0
+
+    private fun clearDrawn() {
+        drawnCount = 0
+    }
+
+    private fun addDrawn(entity: Entity, config: HitboxConfig) {
+        if (drawnCount == drawn.size) drawn.add(Drawn())
+        val d = drawn[drawnCount++]
+        d.config = config
+        d.passes = 0
+
+        val hover = entity === hovered && config.hoverColor
+        val iframe = config.iframeColor && inIframes(entity)
+        if (config.showSide) d.sideArgb = d.color(tint(entity, HitboxElement.SIDE, hover, iframe, pick(iframe, hover, config.sideIframeArgb, config.sideHoverArgb, config.sideArgb)))
+        if (config.showOutline) d.outlineArgb = d.color(tint(entity, HitboxElement.OUTLINE, hover, iframe, pick(iframe, hover, config.outlineIframeArgb, config.outlineHoverArgb, config.outlineArgb)))
+        if (config.showEyeHeight) d.eyeHeightArgb = d.color(tint(entity, HitboxElement.EYE_HEIGHT, hover, iframe, pick(iframe, hover, config.eyeHeightIframeArgb, config.eyeHeightHoverArgb, config.eyeHeightArgb)))
+        if (config.showViewRay) d.viewRayArgb = d.color(tint(entity, HitboxElement.VIEW_RAY, hover, iframe, pick(iframe, hover, config.viewRayIframeArgb, config.viewRayHoverArgb, config.viewRayArgb)))
+
+        val delta = partialTicks.toDouble()
+        val px = Mth.lerp(delta, entity.xo, entity.x)
+        val py = Mth.lerp(delta, entity.yo, entity.y)
+        val pz = Mth.lerp(delta, entity.zo, entity.z)
+        //? if >1.8.9 {
+        val bb = entity.boundingBox
+        //?} else {
+        /*val pickRadius = if (ModConfig.accurateHitboxes) entity.pickRadius.toDouble() else 0.0
+        val bb = entity.boundingBox.inflate(pickRadius)
+        *///?}
+        val dx = px - entity.x - camX
+        val dy = py - entity.y - camY
+        val dz = pz - entity.z - camZ
+        d.minX = bb.minX + dx
+        d.minY = bb.minY + dy
+        d.minZ = bb.minZ + dz
+        d.maxX = bb.maxX + dx
+        d.maxY = bb.maxY + dy
+        d.maxZ = bb.maxZ + dz
+        //? if >1.8.9 {
+        d.eyeY = d.minY + entity.eyeHeight
+        //?} else {
+        /*d.eyeY = d.minY + pickRadius + entity.eyeHeight
+        *///?}
+
+        if (config.showViewRay) {
+            val view = entity.getViewVector(partialTicks)
+            d.rayStartX = px - camX
+            d.rayStartZ = pz - camZ
+            d.rayEndX = d.rayStartX + view.x * VIEW_RAY_LENGTH
+            d.rayEndY = d.eyeY + view.y * VIEW_RAY_LENGTH
+            d.rayEndZ = d.rayStartZ + view.z * VIEW_RAY_LENGTH
+        }
+
+        d.clamps = config.drawOverEntity && setClamp(config, d.minX, d.minY, d.minZ, d.maxX, d.maxY, d.maxZ)
+        d.clampInvTarget = clampInvTarget
+        d.clampInvFar = clampInvFar
+        d.clampSquash = clampSquash
+    }
+
+    private fun configFor(entity: Entity): HitboxConfig? {
+        if (entity === selfInFirstPerson || entity.isInvisible || hiddenGrounded(entity)) return null
+        val matched = HitboxCategory.match(entity)
+        val config = HitboxCategory.effective(matched)
+        if (!config.showSide && !config.showOutline && !config.showEyeHeight && !config.showViewRay) return null
+        val shown = when (config.showCondition) {
+            0 -> !hideAll
+            1 -> toggled
+            2 -> entity === hovered
+            else -> false
+        }
+        return if (shown) config else null
+    }
+
+    private fun collectLevel() {
+        clearDrawn()
         val level = Minecraft.getInstance().level ?: return
         val player = viewer ?: return
         for (entity in level.entitiesForRendering()) {
-            if (entity === selfInFirstPerson || entity.isInvisible || hiddenGrounded(entity)) continue
-            val matched = HitboxCategory.match(entity)
-            val config = HitboxCategory.effective(matched)
-            if (!config.showSide && !config.showOutline && !config.showEyeHeight && !config.showViewRay) continue
-            when (config.showCondition) {
-                0 -> if (hideAll) continue
-                1 -> if (!toggled) continue
-                2 -> if (entity !== hovered) continue
-                else -> continue
-            }
+            val config = configFor(entity) ?: continue
             // Cull first because it is pure math while isInvisibleTo walks scoreboard teams
             if (culled(entity, config)) continue
             if (!vanillaVisible(entity, player)) continue
             if (entity.isInvisibleTo(player)) continue
-            drawEntity(vc, entity, config)
+            addDrawn(entity, config)
         }
     }
+
+    private fun drawLevel(vc: VertexConsumer, pass: Int) {
+        for (i in 0 until drawnCount) {
+            val d = drawn[i]
+            if (d.passes and pass != 0) drawEntity(vc, d, pass)
+        }
+    }
+
+    private fun passOf(argb: Int): Int = if (argb ushr 24 == 255) OPAQUE_PASS else TRANSLUCENT_PASS
 
     //? if >=26.3 {
     private fun vanillaVisible(entity: Entity, player: Player): Boolean {
@@ -376,68 +478,32 @@ object HitboxRenderer {
         return result
     }
 
-    private fun drawEntity(vc: VertexConsumer, entity: Entity, config: HitboxConfig) {
-        val delta = partialTicks.toDouble()
-        val px = Mth.lerp(delta, entity.xo, entity.x)
-        val py = Mth.lerp(delta, entity.yo, entity.y)
-        val pz = Mth.lerp(delta, entity.zo, entity.z)
-        //? if >1.8.9 {
-        val bb = entity.boundingBox
-        //?} else {
-        /*val pickRadius = if (ModConfig.accurateHitboxes) entity.pickRadius.toDouble() else 0.0
-        val bb = entity.boundingBox.inflate(pickRadius)
-        *///?}
-        val dx = px - entity.x - camX
-        val dy = py - entity.y - camY
-        val dz = pz - entity.z - camZ
-        val minX = bb.minX + dx
-        val minY = bb.minY + dy
-        val minZ = bb.minZ + dz
-        val maxX = bb.maxX + dx
-        val maxY = bb.maxY + dy
-        val maxZ = bb.maxZ + dz
-        //? if >1.8.9 {
-        val eyeY = minY + entity.eyeHeight
-        //?} else {
-        /*val eyeY = minY + pickRadius + entity.eyeHeight
-        *///?}
+    private fun drawEntity(vc: VertexConsumer, d: Drawn, pass: Int) {
+        val config = d.config
+        clamping = d.clamps
+        clampInvTarget = d.clampInvTarget
+        clampInvFar = d.clampInvFar
+        clampSquash = d.clampSquash
 
-        val hover = entity === hovered && config.hoverColor
-        val iframe = config.iframeColor && inIframes(entity)
-
-        clamping = config.drawOverEntity && setClamp(config, minX, minY, minZ, maxX, maxY, maxZ)
-
-        if (config.showSide) {
+        if (config.showSide && passOf(d.sideArgb) == pass) {
             lineLayering = false
-            val c = tint(entity, HitboxElement.SIDE, hover, iframe, pick(iframe, hover, config.sideIframeArgb, config.sideHoverArgb, config.sideArgb))
-            classifyFog(minX, minY, minZ, maxX, maxY, maxZ, 0f)
-            fillBox(vc, minX, minY, minZ, maxX, maxY, maxZ, c)
+            classifyFog(d.minX, d.minY, d.minZ, d.maxX, d.maxY, d.maxZ, 0f)
+            fillBox(vc, d.minX, d.minY, d.minZ, d.maxX, d.maxY, d.maxZ, d.sideArgb)
         }
         lineLayering = true
-        if (config.showOutline) {
-            val c = tint(entity, HitboxElement.OUTLINE, hover, iframe, pick(iframe, hover, config.outlineIframeArgb, config.outlineHoverArgb, config.outlineArgb))
+        if (config.showOutline && passOf(d.outlineArgb) == pass) {
             val thickness = config.outlineThickness
-            classifyFog(minX, minY, minZ, maxX, maxY, maxZ, thickness)
-            styledBox(vc, config, minX, minY, minZ, maxX, maxY, maxZ, c, thickness)
+            classifyFog(d.minX, d.minY, d.minZ, d.maxX, d.maxY, d.maxZ, thickness)
+            styledBox(vc, config, d.minX, d.minY, d.minZ, d.maxX, d.maxY, d.maxZ, d.outlineArgb, thickness)
         }
-        if (config.showEyeHeight) {
-            val c = tint(entity, HitboxElement.EYE_HEIGHT, hover, iframe, pick(iframe, hover, config.eyeHeightIframeArgb, config.eyeHeightHoverArgb, config.eyeHeightArgb))
+        if (config.showEyeHeight && passOf(d.eyeHeightArgb) == pass) {
             val thickness = config.eyeHeightThickness
-            classifyFog(minX, eyeY - 0.01, minZ, maxX, eyeY + 0.01, maxZ, thickness)
-            styledBox(vc, config, minX, eyeY - 0.01, minZ, maxX, eyeY + 0.01, maxZ, c, thickness)
+            classifyFog(d.minX, d.eyeY - 0.01, d.minZ, d.maxX, d.eyeY + 0.01, d.maxZ, thickness)
+            styledBox(vc, config, d.minX, d.eyeY - 0.01, d.minZ, d.maxX, d.eyeY + 0.01, d.maxZ, d.eyeHeightArgb, thickness)
         }
-        if (config.showViewRay) {
+        if (config.showViewRay && passOf(d.viewRayArgb) == pass) {
             clamping = false
-            val c = tint(entity, HitboxElement.VIEW_RAY, hover, iframe, pick(iframe, hover, config.viewRayIframeArgb, config.viewRayHoverArgb, config.viewRayArgb))
-            val view = entity.getViewVector(partialTicks)
-            val ax = px - camX
-            val az = pz - camZ
-            viewRay(
-                vc, config,
-                ax, eyeY, az,
-                ax + view.x * VIEW_RAY_LENGTH, eyeY + view.y * VIEW_RAY_LENGTH, az + view.z * VIEW_RAY_LENGTH,
-                c, config.viewRayThickness,
-            )
+            viewRay(vc, config, d.rayStartX, d.eyeY, d.rayStartZ, d.rayEndX, d.rayEndY, d.rayEndZ, d.viewRayArgb, config.viewRayThickness)
         }
         lineLayering = false
     }
@@ -909,12 +975,18 @@ object HitboxRenderer {
     //? if >=26.2 {
     private val identityPose = PoseStack()
 
-    private val geometry = SubmitNodeCollector.CustomGeometryRenderer { _, buffer -> drawLevel(buffer) }
+    private val opaqueGeometry = SubmitNodeCollector.CustomGeometryRenderer { _, buffer -> drawLevel(buffer, OPAQUE_PASS) }
+
+    private val translucentGeometry = SubmitNodeCollector.CustomGeometryRenderer { _, buffer -> drawLevel(buffer, TRANSLUCENT_PASS) }
 
     fun submitHitboxes(camera: CameraRenderState, collector: SubmitNodeCollector) {
         refreshBlockCache()
         if (!beginFrame(camera.cullFrustum)) return
-        collector.submitCustomGeometry(identityPose, quadsType(), geometry)
+        collectLevel()
+        if (drawnCount == 0) return
+        // Without blending the opaque type lands in the solid phase, which always runs first
+        collector.submitCustomGeometry(identityPose, HitboxRenderTypes.opaque, opaqueGeometry)
+        collector.submitCustomGeometry(identityPose, HitboxRenderTypes.translucent, translucentGeometry)
     }
     //?} elif >=1.21.10 {
     
@@ -922,10 +994,15 @@ object HitboxRenderer {
         refreshBlockCache()
         if (!drawTargetUsable()) return
         if (!beginFrame(cull)) return
-        val type = quadsType()
+        collectLevel()
+        if (drawnCount == 0) return
         val buffer = Minecraft.getInstance().renderBuffers().bufferSource()
-        drawLevel(buffer.getBuffer(type))
-        buffer.endBatch(type)
+        val opaque = HitboxRenderTypes.opaque
+        drawLevel(buffer.getBuffer(opaque), OPAQUE_PASS)
+        buffer.endBatch(opaque)
+        val translucent = HitboxRenderTypes.translucent
+        drawLevel(buffer.getBuffer(translucent), TRANSLUCENT_PASS)
+        buffer.endBatch(translucent)
     }
 
     private fun drawTargetUsable(): Boolean {
@@ -938,33 +1015,46 @@ object HitboxRenderer {
     }
     *///?} elif >1.8.9 {
     /*
-    fun renderEntity(entity: Entity, buffer: MultiBufferSource) {
-        if (!beginFrame(null)) return
+    private var collecting = false
+
+    // Iris also calls renderEntity for its shadow pass
+    fun beginEntities() {
+        clearDrawn()
+        collecting = beginFrame(null)
+    }
+
+    fun collectEntity(entity: Entity) {
+        if (!collecting) return
         val player = viewer ?: return
-        if (entity === selfInFirstPerson || entity.isInvisible || hiddenGrounded(entity)) return
-        val matched = HitboxCategory.match(entity)
-        val config = HitboxCategory.effective(matched)
-        if (!config.showSide && !config.showOutline && !config.showEyeHeight && !config.showViewRay) return
-        when (config.showCondition) {
-            0 -> if (hideAll) return
-            1 -> if (!toggled) return
-            2 -> if (entity !== hovered) return
-            else -> return
-        }
+        val config = configFor(entity) ?: return
         if (entity.isInvisibleTo(player)) return
-        drawEntity(buffer.getBuffer(quadsType()), entity, config)
+        addDrawn(entity, config)
+    }
+
+    fun renderHitboxes(buffer: MultiBufferSource.BufferSource) {
+        collecting = false
+        if (drawnCount == 0) return
+        val opaque = HitboxRenderTypes.opaque
+        drawLevel(buffer.getBuffer(opaque), OPAQUE_PASS)
+        buffer.endBatch(opaque)
+        val translucent = HitboxRenderTypes.translucent
+        drawLevel(buffer.getBuffer(translucent), TRANSLUCENT_PASS)
+        buffer.endBatch(translucent)
+        clearDrawn()
     }
     *///?} else {
     /*fun renderHitboxes(cull: Frustum?) {
         refreshBlockCache()
         if (!beginFrame(cull)) return
+        collectLevel()
+        if (drawnCount == 0) return
         val tesselator = Tesselator.getInstance()
         val buffer = tesselator.buffer
         GlStateManager.pushMatrix()
         GlStateManager.translated(eyeOffsetX, eyeOffsetY, eyeOffsetZ)
         GlStateManager.enableDepthTest()
         GlStateManager.depthFunc(GL11.GL_LEQUAL)
-        GlStateManager.depthMask(false)
+        GlStateManager.depthMask(true)
         GlStateManager.disableTexture()
         GlStateManager.disableLighting()
         GlStateManager.disableCull()
@@ -972,7 +1062,11 @@ object HitboxRenderer {
         GlStateManager.enableBlend()
         GlStateManager.blendFuncSeparate(770, 771, 1, 0)
         buffer.begin(GL11.GL_QUADS, DefaultVertexFormat.POSITION_COLOR)
-        drawLevel(buffer)
+        drawLevel(buffer, OPAQUE_PASS)
+        tesselator.end()
+        GlStateManager.depthMask(false)
+        buffer.begin(GL11.GL_QUADS, DefaultVertexFormat.POSITION_COLOR)
+        drawLevel(buffer, TRANSLUCENT_PASS)
         tesselator.end()
         GlStateManager.disableBlend()
         GlStateManager.enableAlphaTest()

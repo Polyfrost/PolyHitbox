@@ -55,7 +55,7 @@ class LineCardVisualizer : Visualizer {
             Row(Modifier.alpha(contentAlpha), horizontalArrangement = Arrangement.spacedBy(SWATCH_GAP)) {
                 Swatch("Color", card.color)
                 if (hover) Swatch("Hovered color", card.hoverColor)
-                if (iframe) Swatch("I-Frame color", card.iframeColor)
+                if (iframe) Swatch("After-hit color", card.iframeColor)
             }
             Box(Modifier.width(SPINNER_WIDTH).alpha(contentAlpha), contentAlignment = Alignment.CenterEnd) {
                 val thickness = card.thickness

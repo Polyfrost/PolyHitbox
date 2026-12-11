@@ -12,6 +12,8 @@ c	net/minecraft/unmapped/C_64041439	net/minecraft/world/level/Level
 c	net/minecraft/unmapped/C_76792751	net/minecraft/client/Options
 c	net/minecraft/unmapped/C_82837181	net/minecraft/client/Timer
 c	net/minecraft/unmapped/C_93577926	net/minecraft/client/Camera
+	f	Ljava/nio/FloatBuffer;	f_67310505	modelViewMatrix
+	f	Ljava/nio/FloatBuffer;	f_04121695	projectionMatrix
 c	net/minecraft/unmapped/C_93187338	net/minecraft/client/renderer/culling/Frustum
 c	net/minecraft/unmapped/C_24384787	net/minecraft/client/renderer/LevelRenderer
 c	net/minecraft/unmapped/C_93396801	com/mojang/blaze3d/vertex/BufferBuilder

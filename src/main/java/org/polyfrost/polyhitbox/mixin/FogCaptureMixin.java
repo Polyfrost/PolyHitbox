@@ -6,6 +6,7 @@ import net.minecraft.client.renderer.fog.FogRenderer;
 /*import net.minecraft.client.renderer.FogRenderer;
 *///?} else {
 /*import net.minecraft.client.render.GameRenderer;
+import org.polyfrost.polyhitbox.render.CeraHitboxOverlay;
 *///?}
 //? if >1.8.9
 import org.joml.Vector4f;
@@ -37,5 +38,15 @@ public class FogCaptureMixin {
 //?} else {
 /*@Mixin(GameRenderer.class)
 public class FogCaptureMixin {
+    @Inject(method = "render(IFJ)V", at = @At("HEAD"))
+    private void polyhitbox$beginOverlayPass(CallbackInfo ci) {
+        CeraHitboxOverlay.beginPass();
+    }
+
+    // Cera finishes its managed world passes at the hand profiler boundary.
+    @Inject(method = "render(IFJ)V", at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiler/Profiler;swap(Ljava/lang/String;)V", args = "ldc=hand", shift = At.Shift.AFTER))
+    private void polyhitbox$flushOverlay(CallbackInfo ci) {
+        CeraHitboxOverlay.flush();
+    }
 }*/
 //?}

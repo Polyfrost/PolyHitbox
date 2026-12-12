@@ -64,7 +64,7 @@ repositories {
     }
 
     mavenLocal()
-    maven("https://maven-central.storage-download.googleapis.com/maven2/")
+    mavenCentral()
     google()
     maven("https://maven.ornithemc.net/releases") { name = "OrnitheMC" }
     maven("https://repo.polyfrost.org/releases") { name = "Polyfrost Releases" }

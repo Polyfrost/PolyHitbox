@@ -174,7 +174,11 @@ class FogPolyTest {
         return (argb and 0xFF000000.toInt()) or channel(16) or channel(8) or channel(0)
     }
 
-    private fun draw(fogAt: (Double, Double, Double) -> Double, render: (VertexConsumer) -> Unit): List<Drawn> {
+    private fun draw(
+        fogAt: (Double, Double, Double) -> Double,
+        vertexScale: Double = 1.0,
+        render: (VertexConsumer) -> Unit,
+    ): List<Drawn> {
         val positions = ArrayList<FloatArray>()
         val drawn = ArrayList<Drawn>()
         lateinit var vc: VertexConsumer
@@ -197,12 +201,12 @@ class FogPolyTest {
         assertTrue(positions.isEmpty())
         assertEquals(0, drawn.size % 4)
         for (v in drawn) {
-            val expected = fogged(fogAt(v.x.toDouble(), v.y.toDouble(), v.z.toDouble()))
+            val expected = fogged(fogAt(v.x / vertexScale, v.y / vertexScale, v.z / vertexScale))
             for (shift in 0..24 step 8) assertTrue(abs((v.color ushr shift and 0xFF) - (expected ushr shift and 0xFF)) <= 1)
         }
         for (quad in drawn.chunked(4)) {
-            val a = quad.map { HitboxFog.distanceA(it.x.toDouble(), it.y.toDouble(), it.z.toDouble()) }
-            val b = quad.map { HitboxFog.distanceB(it.x.toDouble(), it.y.toDouble(), it.z.toDouble()) }
+            val a = quad.map { HitboxFog.distanceA(it.x / vertexScale, it.y / vertexScale, it.z / vertexScale) }
+            val b = quad.map { HitboxFog.distanceB(it.x / vertexScale, it.y / vertexScale, it.z / vertexScale) }
             for (cut in HitboxFog.cutsA) assertFalse(a.min() < cut - 1.0e-4 && a.max() > cut + 1.0e-4)
             for (cut in HitboxFog.cutsB) assertFalse(b.min() < cut - 1.0e-4 && b.max() > cut + 1.0e-4)
         }
@@ -272,7 +276,9 @@ class FogPolyTest {
         ax: Double, ay: Double, az: Double, bx: Double, by: Double, bz: Double,
         thickness: Float,
     ): List<Drawn> {
-        val ray = draw(fogAt) { HitboxRenderer.viewRay(it, HitboxConfig(), ax, ay, az, bx, by, bz, argb, thickness) }
+        val ray = draw(fogAt, HitboxRenderer.VIEW_OFFSET_SCALE) {
+            HitboxRenderer.viewRay(it, HitboxConfig(), ax, ay, az, bx, by, bz, argb, thickness)
+        }
         for (quad in ray.chunked(4)) assertTrue(area(quad) > 0.0)
         return ray
     }
@@ -302,6 +308,26 @@ class FogPolyTest {
             forward.setDouble(null, 0.0)
             scale.setDouble(null, savedScale)
             fog(0f, Float.MAX_VALUE, Float.MAX_VALUE)
+        }
+    }
+
+    @Test
+    fun `lines apply vanilla view offset z-layering while sides do not`() {
+        val renderer = HitboxRenderer::class.java
+        val forward = renderer.getDeclaredField("fwdZ").apply { isAccessible = true }
+        val scale = renderer.getDeclaredField("ribbonScale").apply { isAccessible = true }
+        val savedScale = scale.getDouble(null)
+        try {
+            forward.setDouble(null, 1.0)
+            scale.setDouble(null, 0.01)
+            fog(0f, Float.MAX_VALUE, Float.MAX_VALUE)
+            val box = drawBox({ _, _, _ -> 0.0 }, -0.5, -0.5, 4.0, 0.5, 0.5, 5.0)
+            assertEquals(4.0f, box.minOf { it.z })
+            val ray = drawRay({ _, _, _ -> 0.0 }, -0.5, 0.0, 4.0, 0.5, 0.0, 4.0, 1.0f)
+            assertEquals((4.0 * HitboxRenderer.VIEW_OFFSET_SCALE).toFloat(), ray.minOf { it.z })
+        } finally {
+            forward.setDouble(null, 0.0)
+            scale.setDouble(null, savedScale)
         }
     }
     //?}

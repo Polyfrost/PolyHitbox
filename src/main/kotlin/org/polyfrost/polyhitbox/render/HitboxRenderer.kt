@@ -789,26 +789,28 @@ object HitboxRenderer {
         x4: Double, y4: Double, z4: Double,
         argb: Int,
     ) {
-        poly.n = 0
         val flat = when (fogMode) {
             HitboxFog.CLEAR -> true
             HitboxFog.UNCUT -> uniformFog(argb)
             else -> false
         }
         if (flat) {
-            poly.add(x1, y1, z1, 0.0, 0.0, 0.0)
-            poly.add(x2, y2, z2, 0.0, 0.0, 0.0)
-            poly.add(x3, y3, z3, 0.0, 0.0, 0.0)
-            poly.add(x4, y4, z4, 0.0, 0.0, 0.0)
-            fan(vc, poly, if (fogMode == HitboxFog.CLEAR) argb else uniformColor, false)
+            val color = if (fogMode == HitboxFog.CLEAR) argb else uniformColor
+            emit(vc, x1, y1, z1, color, 0)
+            emit(vc, x2, y2, z2, color, 1)
+            emit(vc, x3, y3, z3, color, 2)
+            emit(vc, x4, y4, z4, color, 3)
+            //? if = 1.8.9
+            //vc.vertices(quadData)
             return
         }
+        poly.n = 0
         if (fogMode == HitboxFog.UNCUT) {
             poly.add(x1, y1, z1, HitboxFog.distanceA(x1, y1, z1), HitboxFog.distanceB(x1, y1, z1), 0.0)
             poly.add(x2, y2, z2, HitboxFog.distanceA(x2, y2, z2), HitboxFog.distanceB(x2, y2, z2), 0.0)
             poly.add(x3, y3, z3, HitboxFog.distanceA(x3, y3, z3), HitboxFog.distanceB(x3, y3, z3), 0.0)
             poly.add(x4, y4, z4, HitboxFog.distanceA(x4, y4, z4), HitboxFog.distanceB(x4, y4, z4), 0.0)
-            fan(vc, poly, argb, true)
+            fan(vc, poly, argb)
             return
         }
         poly.add(x1, y1, z1, HitboxFog.distanceA(x1, y1, z1), HitboxFog.distanceB(x1, y1, z1))
@@ -816,7 +818,7 @@ object HitboxRenderer {
         poly.add(x3, y3, z3, HitboxFog.distanceA(x3, y3, z3), HitboxFog.distanceB(x3, y3, z3))
         poly.add(x4, y4, z4, HitboxFog.distanceA(x4, y4, z4), HitboxFog.distanceB(x4, y4, z4))
         if (!crossesFogCut(poly)) {
-            fan(vc, poly, argb, true)
+            fan(vc, poly, argb)
             return
         }
         triangle(vc, 0, 1, 2, argb)
@@ -834,7 +836,7 @@ object HitboxRenderer {
         for (piece in pieces) piece.refreshDominance()
         cutPieces(FogPoly.DOMINANCE, 0.0)
         for (piece in pieces) {
-            fan(vc, piece, argb, true)
+            fan(vc, piece, argb)
             spare.add(piece)
         }
         pieces.clear()
@@ -926,25 +928,26 @@ object HitboxRenderer {
     //? if = 1.8.9
     //private val quadData = IntArray(16)
 
-    private fun fan(vc: VertexConsumer, poly: FogPoly, argb: Int, fogged: Boolean) {
+    private fun fan(vc: VertexConsumer, poly: FogPoly, argb: Int) {
         var i = 1
         while (i + 1 < poly.n) {
-            vertex(vc, poly, 0, argb, 0, fogged)
-            vertex(vc, poly, i, argb, 1, fogged)
-            vertex(vc, poly, i + 1, argb, 2, fogged)
-            vertex(vc, poly, min(i + 2, poly.n - 1), argb, 3, fogged)
+            vertex(vc, poly, 0, argb, 0)
+            vertex(vc, poly, i, argb, 1)
+            vertex(vc, poly, i + 1, argb, 2)
+            vertex(vc, poly, min(i + 2, poly.n - 1), argb, 3)
             //? if = 1.8.9
             //vc.vertices(quadData)
             i += 2
         }
     }
 
-    private fun vertex(vc: VertexConsumer, poly: FogPoly, i: Int, argb: Int, slot: Int, fogged: Boolean) {
-        val x = poly.x[i]
-        val y = poly.y[i]
-        val z = poly.z[i]
+    private fun vertex(vc: VertexConsumer, poly: FogPoly, i: Int, argb: Int, slot: Int) {
         // Fog uses the true position to make sure drawing over the entity doesn't bypass fog
-        val color = if (fogged) HitboxFog.apply(poly.a[i], poly.b[i], argb) else argb
+        val color = HitboxFog.apply(poly.a[i], poly.b[i], argb)
+        emit(vc, poly.x[i], poly.y[i], poly.z[i], color, slot)
+    }
+
+    private fun emit(vc: VertexConsumer, x: Double, y: Double, z: Double, color: Int, slot: Int) {
         val baseScale = if (clamping) depthScale(x, y, z) else 1.0
         val scale = if (lineLayering) min(baseScale, VIEW_OFFSET_SCALE) else baseScale
         //? if > 1.8.9 {

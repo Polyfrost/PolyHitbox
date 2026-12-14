@@ -956,8 +956,19 @@ object HitboxRenderer {
     }
     *///?} else {
     /*fun renderHitboxes(cull: Frustum?) {
+        if (CeraCompat.shadowPass()) return
         refreshBlockCache()
         if (!beginFrame(cull)) return
+        val shaders = CeraCompat.managed()
+        if (shaders) CeraCompat.begin()
+        try {
+            drawHitboxes()
+        } finally {
+            if (shaders) CeraCompat.end()
+        }
+    }
+
+    private fun drawHitboxes() {
         val tesselator = Tesselator.getInstance()
         val buffer = tesselator.buffer
         GlStateManager.pushMatrix()

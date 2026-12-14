@@ -113,10 +113,6 @@ object HitboxRenderer {
     private var hideAll = false
     private var colorProviders: Array<HitboxColorProvider> = emptyArray()
 
-    private var offX = 0.0
-    private var offY = 0.0
-    private var offZ = 0.0
-
     private var clamping = false
     private var lineLayering = false
     private var clampInvTarget = 0.0
@@ -602,49 +598,34 @@ object HitboxRenderer {
         val dz = bz - az
         if (dx * dx + dy * dy + dz * dz < EPSILON) return
 
-        billboardOffset(dx, dy, dz, ax, ay, az, thickness)
-        val oax = offX
-        val oay = offY
-        val oaz = offZ
-        billboardOffset(dx, dy, dz, bx, by, bz, thickness)
-        quad(
-            vc,
-            ax + oax, ay + oay, az + oaz,
-            bx + offX, by + offY, bz + offZ,
-            bx - offX, by - offY, bz - offZ,
-            ax - oax, ay - oay, az - oaz,
-            argb,
-        )
-    }
-
-    private fun billboardOffset(
-        dx: Double, dy: Double, dz: Double,
-        vx: Double, vy: Double, vz: Double,
-        thickness: Float,
-    ) {
-        val nx = dy * vz - dz * vy
-        val ny = dz * vx - dx * vz
-        val nz = dx * vy - dy * vx
+        // both ends share one side vector because d × b = d × (a + d) = d × a
+        val nx = dy * az - dz * ay
+        val ny = dz * ax - dx * az
+        val nz = dx * ay - dy * ax
         val along = nx * fwdX + ny * fwdY + nz * fwdZ
         val cx = nx - along * fwdX
         val cy = ny - along * fwdY
         val cz = nz - along * fwdZ
         val lengthSq = cx * cx + cy * cy + cz * cz
-        if (lengthSq < EPSILON) {
-            offX = 0.0
-            offY = 0.0
-            offZ = 0.0
-            return
-        }
-        var depth = max(vx * fwdX + vy * fwdY + vz * fwdZ, NEAR_PLANE)
-        if (ModConfig.thinWithDistance) {
-            val floor = min(1.0, MIN_THIN_PX / (thickness * HitboxConfig.VANILLA_WIDTH))
-            depth = max(min(depth, THIN_FROM), depth * floor)
-        }
-        val scale = thickness * ribbonScale * depth / sqrt(lengthSq)
-        offX = cx * scale
-        offY = cy * scale
-        offZ = cz * scale
+        val unit = if (lengthSq < EPSILON) 0.0 else thickness * ribbonScale / sqrt(lengthSq)
+        val sa = unit * widthDepth(ax * fwdX + ay * fwdY + az * fwdZ, thickness)
+        val sb = unit * widthDepth(bx * fwdX + by * fwdY + bz * fwdZ, thickness)
+        quad(
+            vc,
+            ax + cx * sa, ay + cy * sa, az + cz * sa,
+            bx + cx * sb, by + cy * sb, bz + cz * sb,
+            bx - cx * sb, by - cy * sb, bz - cz * sb,
+            ax - cx * sa, ay - cy * sa, az - cz * sa,
+            argb,
+        )
+    }
+
+    // world-space width grows with depth so the ribbon keeps a constant on-screen width
+    private fun widthDepth(depth: Double, thickness: Float): Double {
+        val clamped = max(depth, NEAR_PLANE)
+        if (!ModConfig.thinWithDistance) return clamped
+        val floor = min(1.0, MIN_THIN_PX / (thickness * HitboxConfig.VANILLA_WIDTH))
+        return max(min(clamped, THIN_FROM), clamped * floor)
     }
 
     private fun setClamp(

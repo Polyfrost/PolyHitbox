@@ -72,9 +72,14 @@ public final class CeraCompat {
     public static void begin() {
         try {
             PUSH.invokeExact(OUTLINE_STACK);
+        } catch (Throwable e) {
+            throw rethrow(e);
+        }
+        try {
             BIND_WHITE_TEXTURE.invokeExact();
             FULL_BRIGHT_LIGHTMAP.invokeExact();
         } catch (Throwable e) {
+            end();
             throw rethrow(e);
         }
     }

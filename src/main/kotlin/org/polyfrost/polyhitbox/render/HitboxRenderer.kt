@@ -879,10 +879,16 @@ object HitboxRenderer {
             uniformKnown = true
             uniformArgb = argb
             uniformColor = HitboxFog.apply(fogLoA, fogLoB, argb)
-            uniformHit = uniformColor == HitboxFog.apply(fogHiA, fogHiB, argb)
+            uniformHit = withinOneStep(uniformColor, HitboxFog.apply(fogHiA, fogHiB, argb))
         }
         return uniformHit
     }
+
+    // fog is monotonic in distance, so every vertex lies between the near and far colors and stays within one step of either
+    private fun withinOneStep(a: Int, b: Int): Boolean =
+        abs((a ushr 16 and 0xFF) - (b ushr 16 and 0xFF)) <= 1 &&
+            abs((a ushr 8 and 0xFF) - (b ushr 8 and 0xFF)) <= 1 &&
+            abs((a and 0xFF) - (b and 0xFF)) <= 1
 
     internal fun classifyFog(
         minX: Double, minY: Double, minZ: Double, maxX: Double, maxY: Double, maxZ: Double,

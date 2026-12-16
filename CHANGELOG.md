@@ -1,3 +1,12 @@
+## 1.4.7
+- F3+B now hides and shows hitboxes with default settings, like vanilla
+- Hovered hitboxes are now red by default
+- Fixed hovered entity detection on 1.8.9
+- Fixed hitboxes not matching vanilla's depth offset
+- Fixed transparent hitbox parts hiding things behind them
+- Fixed hitboxes not showing with Iris shaders
+- Clarified settings text
+
 ## 1.4.6
 - Added support for Minecraft 26.4
 - Updated to OneConfig 1.11.2

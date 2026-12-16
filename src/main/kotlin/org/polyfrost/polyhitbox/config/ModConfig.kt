@@ -234,7 +234,11 @@ object ModConfig : Config(
                 "Blocks and other entities in the way still cover it.",
             { cfg().drawOverEntity }, { cfg().drawOverEntity = it }, tab, sub,
         )
-        val hoverColor = switch("${key}_hoverColor", "Different Color on Hover", "", { cfg().hoverColor }, { cfg().hoverColor = it }, tab, sub)
+        val hoverColor = switch(
+            "${key}_hoverColor", "Different Color on Hover",
+            "Use other colors for the target under your crosshair.",
+            { cfg().hoverColor }, { cfg().hoverColor = it }, tab, sub,
+        )
         val iframeColor = switch(
             "${key}_iframeColor", "Different Color After a Hit",
             "Use other colors for a short time after the entity is hit, while it cannot take damage, " +

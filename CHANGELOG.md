@@ -1,5 +1,6 @@
 ## Unreleased changes
 - After-hit color now defaults to green
+- Fixed hitboxes looking wrong with Cera shaders
 
 ## 1.4.7
 - F3+B now hides and shows hitboxes with default settings, like vanilla

@@ -1,6 +1,7 @@
 ## Unreleased changes
 - After-hit color now defaults to green
 - Fixed hitboxes looking wrong with Cera shaders
+- Fixed an empty END_CRYSTAL option showing on 1.8.9
 
 ## 1.4.7
 - F3+B now hides and shows hitboxes with default settings, like vanilla

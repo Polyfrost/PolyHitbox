@@ -1,5 +1,5 @@
-## 1.4.8
-- Hitboxes are now green after a hit by default
+## Unreleased changes
+- After-hit color now defaults to green
 
 ## 1.4.7
 - F3+B now hides and shows hitboxes with default settings, like vanilla

@@ -1,3 +1,6 @@
+## Unreleased changes
+- After-hit color now defaults to green
+
 ## 1.4.7
 - F3+B now hides and shows hitboxes with default settings, like vanilla
 - Hovered hitboxes are now red by default

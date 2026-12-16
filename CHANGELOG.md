@@ -1,3 +1,6 @@
+## 1.4.8
+- Hitboxes are now green after a hit by default
+
 ## 1.4.7
 - F3+B now hides and shows hitboxes with default settings, like vanilla
 - Hovered hitboxes are now red by default

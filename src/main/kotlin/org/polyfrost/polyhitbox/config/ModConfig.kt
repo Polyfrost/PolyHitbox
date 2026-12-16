@@ -333,6 +333,8 @@ object ModConfig : Config(
         }
         dashFactor.addDisplayCondition(Supplier { shown(cfg().lineMode == HitboxConfig.DASHED) })
         lineStyle.addCallback(Predicate<Int> { dashFactor.revaluateDisplay(); false })
+        //? if = 1.8.9
+        //if (category == HitboxCategory.END_CRYSTAL) tree.onAllProps { _, p -> p.addDisplayCondition(Supplier { Display.HIDDEN }) }
     }
 
     private fun revaluateDisplays(tree: Tree) {

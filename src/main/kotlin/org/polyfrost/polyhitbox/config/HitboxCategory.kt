@@ -49,8 +49,10 @@ enum class HitboxCategory(
     FRAMES("Frames", { it is HangingEntity }),
     ARMOR_STAND("Armor Stand", { it is ArmorStand }),
     ITEM("Item", { it is ItemEntity }),
-    //? if >1.8.9
+    //? if >1.8.9 {
     END_CRYSTAL("End Crystal", { it is EndCrystal }),
+    //?} else
+    //END_CRYSTAL("End Crystal", { false }),
     XP("XP", { it is ExperienceOrb });
 
     companion object {

@@ -1034,6 +1034,7 @@ object HitboxRenderer {
     }
     *///?} else {
     /*fun renderHitboxes(cull: Frustum?) {
+        if (CeraShaders.shadowPass()) return
         refreshBlockCache()
         if (!beginFrame(cull)) return
         collectLevel()
@@ -1046,6 +1047,7 @@ object HitboxRenderer {
         GlStateManager.depthFunc(GL11.GL_LEQUAL)
         GlStateManager.depthMask(true)
         GlStateManager.disableTexture()
+        CeraShaders.beginOutline()
         GlStateManager.disableLighting()
         GlStateManager.disableCull()
         GlStateManager.disableAlphaTest()
@@ -1055,6 +1057,8 @@ object HitboxRenderer {
         drawLevel(buffer, OPAQUE_PASS)
         tesselator.end()
         GlStateManager.depthMask(false)
+        CeraShaders.endOutline()
+        CeraShaders.prepareFill()
         buffer.begin(GL11.GL_QUADS, DefaultVertexFormat.POSITION_COLOR)
         drawLevel(buffer, TRANSLUCENT_PASS)
         tesselator.end()

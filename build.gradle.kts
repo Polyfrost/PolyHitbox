@@ -110,6 +110,9 @@ dependencies {
     sc.properties.getOrNull<String>("deps.iris")?.let {
         modCompileOnly("maven.modrinth:iris:$it") { isTransitive = false }
     }
+    sc.properties.getOrNull<String>("deps.cera")?.let {
+        modCompileOnly("maven.modrinth:cera:$it") { isTransitive = false }
+    }
 
     testImplementation("org.junit.jupiter:junit-jupiter:${sc.properties.get<String>("deps.junit")}")
     testImplementation("net.fabricmc:fabric-loader-junit:$loaderversion")

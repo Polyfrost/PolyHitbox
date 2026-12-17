@@ -51,7 +51,7 @@ deps.iris = "1.11.7+26.3-fabric"
 
 ["26.4"]
 mod.mc_compat = "~26.4"
-mod.mc_releases = ["26.4"]
+mod.mc_releases = ["26.4", "26.4.1"]
 deps.fabric_loader = "0.20.1"
 deps.fabric_api = "0.169.2+26.4"
 deps.iris = "1.12.4+26.4-fabric"

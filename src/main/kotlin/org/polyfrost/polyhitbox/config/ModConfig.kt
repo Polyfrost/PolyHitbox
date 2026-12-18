@@ -147,10 +147,15 @@ object ModConfig : Config(
         val overrideProp: Property<Boolean>? = if (isDefault) {
             null
         } else {
+            val parent = if (HitboxCategory.inheritsProjectile(category.config)) "Projectile" else "General"
             Properties.functional(
                 Supplier { cfg().override }, Consumer { cfg().override = it },
-                "${key}_override", "Override General",
-                "Use these settings for ${category.displayName} instead of the General ones.",
+                "${key}_override", "Override $parent",
+                if (parent == "Projectile") {
+                    "Use these settings for ${category.displayName} instead of the Projectile ones, or the General ones if Projectile doesn't override General."
+                } else {
+                    "Use these settings for ${category.displayName} instead of the General ones."
+                },
                 Boolean::class.javaPrimitiveType!!,
             ).also {
                 it.addMetadata("category", tab)
@@ -334,7 +339,7 @@ object ModConfig : Config(
         dashFactor.addDisplayCondition(Supplier { shown(cfg().lineMode == HitboxConfig.DASHED) })
         lineStyle.addCallback(Predicate<Int> { dashFactor.revaluateDisplay(); false })
         //? if = 1.8.9
-        //if (category == HitboxCategory.END_CRYSTAL) tree.onAllProps { _, p -> p.addDisplayCondition(Supplier { Display.HIDDEN }) }
+        //if (category == HitboxCategory.END_CRYSTAL || category == HitboxCategory.WIND_CHARGE) tree.onAllProps { _, p -> p.addDisplayCondition(Supplier { Display.HIDDEN }) }
     }
 
     private fun revaluateDisplays(tree: Tree) {

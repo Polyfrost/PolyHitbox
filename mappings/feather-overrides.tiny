@@ -38,3 +38,6 @@ c	net/minecraft/unmapped/C_96168960	net/minecraft/world/entity/ExperienceOrb
 c	net/minecraft/unmapped/C_01402755	net/minecraft/world/entity/projectile/Projectile
 c	net/minecraft/unmapped/C_29057998	net/minecraft/world/entity/projectile/AbstractArrow
 c	net/minecraft/unmapped/C_03289195	net/minecraft/world/entity/projectile/WitherSkull
+c	net/minecraft/unmapped/C_05003382	net/minecraft/world/entity/projectile/ThrownEnderpearl
+c	net/minecraft/unmapped/C_31247841	net/minecraft/world/entity/projectile/Snowball
+c	net/minecraft/unmapped/C_90250117	net/minecraft/world/entity/projectile/ThrownEgg

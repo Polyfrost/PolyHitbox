@@ -44,6 +44,7 @@ class LineCardVisualizer : Visualizer {
     @Composable
     override fun visualize(prop: Property<*>) {
         val card = prop.getMetadata<LineCard>(LineCard.KEY) ?: return
+
         // ModConfig only attaches a line card to boolean toggles
         @Suppress("UNCHECKED_CAST")
         val toggle = prop as Property<Boolean>
@@ -92,6 +93,7 @@ class LineCardVisualizer : Visualizer {
 
     companion object {
         private val SPINNER_WIDTH = 96.dp
+
         // design-ui is what OneConfig's own settings are drawn with
         @OptIn(ExperimentalDesignUiApi::class)
         private val SWATCH_GAP = PolySpacing.Default.s

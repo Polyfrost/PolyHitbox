@@ -119,31 +119,78 @@ object ModConfig : Config(
 
     override fun makeTree(): Tree {
         val tree = Tree.tree(id)
+        val enableProp = addGeneral(tree)
         for (category in HitboxCategory.entries) {
-            addCategory(tree, category)
+            addCategory(tree, category, enableProp.takeIf { category == HitboxCategory.DEFAULT })
         }
         return tree
     }
 
-    private fun addCategory(root: Tree, category: HitboxCategory) {
+    private fun addGeneral(root: Tree): Property<Boolean> {
+        val tab = "General"
+        val sub = "General"
+        val enableProp = switch("enabled", "Enabled", "Enable hitbox rendering.", { enabled }, { enabled = it }, tab, sub)
+        val hideInF1Prop = switch(
+            "hideInF1", "Hide with HUD (F1)",
+            "Hide hitboxes while the HUD is hidden with F1.",
+            { hideInF1 }, { hideInF1 = it }, tab, sub,
+        )
+        val thinWithDistanceProp = switch(
+            "thinWithDistance", "Thinner Lines Far Away",
+            "Lines get thinner the farther away the hitbox is. When off, lines keep the same width on screen.",
+            { thinWithDistance }, { thinWithDistance = it }, tab, sub,
+        )
+        val toggleKeybindProp = keybind(
+            "toggleKeybind", "Toggle Keybind",
+            "Switches the hitboxes using the \"Toggled\" show condition on and off, " +
+                "and hides and shows the ones using \"Always\", like vanilla F3+B.",
+            { toggleKeybind }, { toggleKeybind = it }, defaultToggleKeybind(), tab, sub,
+        )
+        val retainToggleProp = switch(
+            "retainToggle", "Retain Toggle State",
+            "Remember whether \"Toggled\" hitboxes are on across game restarts, instead of starting every session with them off.",
+            { retainToggle }, { retainToggle = it }, tab, sub,
+        )
+        // Stored so the toggle can survive a restart
+        val toggledProp = switch("toggled", "Toggled", "", { toggled }, { toggled = it }, tab, sub)
+            .also { it.addMetadata("hidden", true) }
+
+        root.put(enableProp)
+        root.put(hideInF1Prop)
+        root.put(thinWithDistanceProp)
+        //? if = 1.8.9 {
+        /*val accurateHitboxesProp = switch(
+            "accurateHitboxes", "Accurate Hitboxes",
+            "Draw the hitbox at the size attacks actually register against. ",
+            { accurateHitboxes }, { accurateHitboxes = it }, tab, sub,
+        )
+        root.put(accurateHitboxesProp)
+        accurateHitboxesProp.addDisplayCondition(enableProp, true)
+        *///?}
+        root.put(toggleKeybindProp)
+        root.put(retainToggleProp)
+        root.put(toggledProp)
+
+        for (prop in listOf(hideInF1Prop, thinWithDistanceProp, toggleKeybindProp, retainToggleProp)) {
+            prop.addDisplayCondition(enableProp, true)
+        }
+        return enableProp
+    }
+
+    // enableProp is only passed for the General category, whose settings it hides
+    private fun addCategory(root: Tree, category: HitboxCategory, enableProp: Property<Boolean>?) {
         // Separator must not be a dot because the JSON serializer treats it as a nested path
         // so the saved value never maps back onto the property and every field resets
         val key = category.name
         val tab = "General"
         val cfg = { category.config }
         val isDefault = category == HitboxCategory.DEFAULT
-        val globalSub = "General"
         val sub = "Hitboxes"
         val tree = Tree(key, category.displayName, null, null).also {
             it.addMetadata("category", tab)
             it.addMetadata("subcategory", sub)
         }
 
-        val enableProp: Property<Boolean>? = if (isDefault) {
-            switch("enabled", "Enabled", "Enable hitbox rendering.", { enabled }, { enabled = it }, tab, globalSub)
-        } else {
-            null
-        }
         val overrideProp: Property<Boolean>? = if (isDefault) {
             null
         } else {
@@ -156,31 +203,11 @@ object ModConfig : Config(
                 } else {
                     "Use these settings for ${category.displayName} instead of the General ones."
                 },
-                Boolean::class.javaPrimitiveType!!,
+                Boolean::class.java,
             ).also {
                 it.addMetadata("category", tab)
                 it.addMetadata("subcategory", sub)
             }
-        }
-
-        val hideInF1Prop: Property<Boolean>? = if (isDefault) {
-            switch(
-                "hideInF1", "Hide with HUD (F1)",
-                "Hide hitboxes while the HUD is hidden with F1.",
-                { hideInF1 }, { hideInF1 = it }, tab, globalSub,
-            )
-        } else {
-            null
-        }
-
-        val thinWithDistanceProp: Property<Boolean>? = if (isDefault) {
-            switch(
-                "thinWithDistance", "Thinner Lines Far Away",
-                "Lines get thinner the farther away the hitbox is. When off, lines keep the same width on screen.",
-                { thinWithDistance }, { thinWithDistance = it }, tab, globalSub,
-            )
-        } else {
-            null
         }
 
         val showCondition = radio(
@@ -195,32 +222,6 @@ object ModConfig : Config(
                 "Draw hitboxes for arrows stuck in blocks.",
                 { cfg().showGrounded }, { cfg().showGrounded = it }, tab, sub,
             )
-        } else {
-            null
-        }
-        val toggleKeybindProp: Property<OneConfigKeybind>? = if (isDefault) {
-            keybind(
-                "toggleKeybind", "Toggle Keybind",
-                "Switches the hitboxes using the \"Toggled\" show condition on and off, " +
-                    "and hides and shows the ones using \"Always\", like vanilla F3+B.",
-                { toggleKeybind }, { toggleKeybind = it }, defaultToggleKeybind(), tab, globalSub,
-            )
-        } else {
-            null
-        }
-        val retainToggleProp: Property<Boolean>? = if (isDefault) {
-            switch(
-                "retainToggle", "Retain Toggle State",
-                "Remember whether \"Toggled\" hitboxes are on across game restarts, instead of starting every session with them off.",
-                { retainToggle }, { retainToggle = it }, tab, globalSub,
-            )
-        } else {
-            null
-        }
-        // Stored so the toggle can survive a restart
-        val toggledProp: Property<Boolean>? = if (isDefault) {
-            switch("toggled", "Toggled", "", { toggled }, { toggled = it }, tab, globalSub)
-                .also { it.addMetadata("hidden", true) }
         } else {
             null
         }
@@ -294,24 +295,6 @@ object ModConfig : Config(
         )
         cardParts.forEach { it.addMetadata("hidden", true) }
 
-
-        enableProp?.let { root.put(it) }
-        hideInF1Prop?.let { root.put(it) }
-        thinWithDistanceProp?.let { root.put(it) }
-        //? if = 1.8.9 {
-        /*if (enableProp != null) {
-            val accurateHitboxesProp = switch(
-                "accurateHitboxes", "Accurate Hitboxes",
-                "Draw the hitbox at the size attacks actually register against. ",
-                { accurateHitboxes }, { accurateHitboxes = it }, tab, globalSub,
-            )
-            root.put(accurateHitboxesProp)
-            accurateHitboxesProp.addDisplayCondition(enableProp, true)
-        }
-        *///?}
-        toggleKeybindProp?.let { root.put(it) }
-        retainToggleProp?.let { root.put(it) }
-        toggledProp?.let { root.put(it) }
         root.put(tree)
         overrideProp?.let { tree.put(it) }
         tree.put(showCondition)
@@ -324,12 +307,8 @@ object ModConfig : Config(
         showGroundedProp?.let { tree.put(it) }
         cardParts.forEach { tree.put(it) }
 
-        val toggles = listOfNotNull(toggleKeybindProp, retainToggleProp)
         if (enableProp != null) {
-            hideInF1Prop?.addDisplayCondition(enableProp, true)
-            thinWithDistanceProp?.addDisplayCondition(enableProp, true)
             showCondition.addDisplayCondition(enableProp, true)
-            toggles.forEach { it.addDisplayCondition(enableProp, true) }
             visuals.forEach { it.addDisplayCondition(enableProp, true) }
         }
         overrideProp?.let { p ->

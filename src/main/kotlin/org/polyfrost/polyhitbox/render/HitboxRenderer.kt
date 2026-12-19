@@ -119,10 +119,10 @@ object HitboxRenderer {
 
     private fun active(): Boolean =
         ModConfig.enabled &&
-        // reduced debug info hides vanilla hitboxes on Minecraft 1.10 and above
-        //? if > 1.8.9
-        !Minecraft.getInstance().showOnlyReducedInfo() &&
-        !(ModConfig.hideInF1 && guiHidden())
+            // reduced debug info hides vanilla hitboxes on Minecraft 1.10 and above
+            //? if > 1.8.9
+            !Minecraft.getInstance().showOnlyReducedInfo() &&
+            !(ModConfig.hideInF1 && guiHidden())
 
     //? if >=26.2 {
     private fun guiHidden(): Boolean = Minecraft.getInstance().gui.hud.isHidden
@@ -983,7 +983,7 @@ object HitboxRenderer {
         collector.submitCustomGeometry(identityPose, HitboxRenderTypes.translucent, translucentGeometry)
     }
     //?} elif >=1.21.10 {
-    
+
     /*fun renderHitboxes(cull: Frustum?) {
         refreshBlockCache()
         if (!drawTargetUsable()) return

@@ -57,15 +57,19 @@ enum class HitboxCategory(
     WITHER_SKULL("Wither Skull", { it is WitherSkull }, HIGH),
     ENDER_PEARL("Ender Pearl", { it is ThrownEnderpearl }, HIGH),
     SNOWBALL_EGG("Snowball & Egg", { it is Snowball || it is ThrownEgg }, HIGH),
+
     //? if >1.8.9 {
     WIND_CHARGE("Wind Charge", { it is AbstractWindCharge }, HIGH),
+
     //?} else
     //WIND_CHARGE("Wind Charge", { false }),
     FRAMES("Frames", { it is HangingEntity }),
     ARMOR_STAND("Armor Stand", { it is ArmorStand }),
     ITEM("Item", { it is ItemEntity }),
+
     //? if >1.8.9 {
     END_CRYSTAL("End Crystal", { it is EndCrystal }),
+
     //?} else
     //END_CRYSTAL("End Crystal", { false }),
     XP("XP", { it is ExperienceOrb });

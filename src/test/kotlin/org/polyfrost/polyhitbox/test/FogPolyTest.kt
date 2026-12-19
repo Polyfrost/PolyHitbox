@@ -187,10 +187,12 @@ class FogPolyTest {
             InvocationHandler { proxy, method, args ->
                 when {
                     method.name == "addVertex" && args.size == 3 -> positions.add(FloatArray(3) { args[it] as Float })
+
                     method.name == "setColor" && args.size == 1 -> {
                         val p = positions.removeAt(positions.size - 1)
                         drawn.add(Drawn(p[0], p[1], p[2], args[0] as Int))
                     }
+
                     else -> error("Unexpected ${method.name}")
                 }
                 proxy

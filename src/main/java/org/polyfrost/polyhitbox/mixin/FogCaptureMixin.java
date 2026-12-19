@@ -15,10 +15,10 @@ import java.nio.ByteBuffer;
 public class FogCaptureMixin {
     @Inject(method = "updateBuffer(Ljava/nio/ByteBuffer;ILorg/joml/Vector4f;FFFFFF)V", at = @At("HEAD"))
     private void polyhitbox$captureFog(
-        ByteBuffer buffer, int offset, Vector4f color,
-        float environmentalStart, float environmentalEnd, float renderDistanceStart, float renderDistanceEnd,
-        float skyEnd, float cloudEnd,
-        CallbackInfo ci
+            ByteBuffer buffer, int offset, Vector4f color,
+            float environmentalStart, float environmentalEnd, float renderDistanceStart, float renderDistanceEnd,
+            float skyEnd, float cloudEnd,
+            CallbackInfo ci
     ) {
         HitboxFog.capture(color.x, color.y, color.z, color.w, environmentalStart, environmentalEnd, renderDistanceStart, renderDistanceEnd);
     }

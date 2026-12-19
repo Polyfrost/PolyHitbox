@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalOneConfigUiApi::class)
-
 package org.polyfrost.polyhitbox.config
 
 import androidx.compose.foundation.layout.Arrangement
@@ -18,12 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import org.polyfrost.compose.render.PolyColor
+import org.polyfrost.design.ui.ExperimentalDesignUiApi
+import org.polyfrost.design.ui.components.Checkbox
+import org.polyfrost.design.ui.components.TooltipBox
+import org.polyfrost.design.ui.theme.PolySpacing
 import org.polyfrost.oneconfig.api.config.v1.Property
 import org.polyfrost.oneconfig.api.config.v1.Visualizer
-import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
-import org.polyfrost.oneconfig.api.ui.v1.components.Checkbox
-import org.polyfrost.oneconfig.api.ui.v1.components.TooltipBox
-import org.polyfrost.oneconfig.api.ui.v1.theme.OneConfigSpacing
 import org.polyfrost.oneconfig.internal.ui.components.settings.Option
 import java.util.function.Predicate
 
@@ -41,10 +39,13 @@ class LineCard(
 }
 
 class LineCardVisualizer : Visualizer {
+    // design-ui is what OneConfig's own settings are drawn with
+    @OptIn(ExperimentalDesignUiApi::class)
     @Composable
-    @Suppress("UNCHECKED_CAST")
     override fun visualize(prop: Property<*>) {
         val card = prop.getMetadata<LineCard>(LineCard.KEY) ?: return
+        // ModConfig only attaches a line card to boolean toggles
+        @Suppress("UNCHECKED_CAST")
         val toggle = prop as Property<Boolean>
         val shown = observe(toggle) == true
         val hover = observe(card.hoverToggle) == true
@@ -69,6 +70,8 @@ class LineCardVisualizer : Visualizer {
         }
     }
 
+    // design-ui is what OneConfig's own settings are drawn with
+    @OptIn(ExperimentalDesignUiApi::class)
     @Composable
     private fun Swatch(label: String, prop: Property<PolyColor>) {
         TooltipBox(label) {
@@ -89,8 +92,13 @@ class LineCardVisualizer : Visualizer {
 
     companion object {
         private val SPINNER_WIDTH = 96.dp
-        private val SWATCH_GAP = OneConfigSpacing.Default.s
-        private val GROUP_GAP = OneConfigSpacing.Default.l
+        // design-ui is what OneConfig's own settings are drawn with
+        @OptIn(ExperimentalDesignUiApi::class)
+        private val SWATCH_GAP = PolySpacing.Default.s
+
+        // design-ui is what OneConfig's own settings are drawn with
+        @OptIn(ExperimentalDesignUiApi::class)
+        private val GROUP_GAP = PolySpacing.Default.l
 
         private val CONTROL_SIZE = 24.dp
 

@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Added Ender Pearl, Snowball & Egg and Wind Charge categories
 
+### Changed
+
+- Updated to OneConfig 1.12.1
+
 ## [1.4.8] - 2026-12-16
 
 ### Changed

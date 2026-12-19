@@ -39,7 +39,7 @@ import org.lwjgl.opengl.GL11
 import org.lwjgl.opengl.GL14
 import org.lwjgl.opengl.GL20
 *///?} else {
-/*import net.minecraft.client.render.platform.GlStateManager
+/*import com.mojang.blaze3d.platform.GlStateManager
 import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL11
 import org.lwjgl.opengl.GL14

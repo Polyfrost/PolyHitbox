@@ -181,11 +181,10 @@ class FogPolyTest {
     ): List<Drawn> {
         val positions = ArrayList<FloatArray>()
         val drawn = ArrayList<Drawn>()
-        lateinit var vc: VertexConsumer
-        vc = Proxy.newProxyInstance(
+        val vc = Proxy.newProxyInstance(
             VertexConsumer::class.java.classLoader,
             arrayOf(VertexConsumer::class.java),
-            InvocationHandler { _, method, args ->
+            InvocationHandler { proxy, method, args ->
                 when {
                     method.name == "addVertex" && args.size == 3 -> positions.add(FloatArray(3) { args[it] as Float })
                     method.name == "setColor" && args.size == 1 -> {
@@ -194,7 +193,7 @@ class FogPolyTest {
                     }
                     else -> error("Unexpected ${method.name}")
                 }
-                vc
+                proxy
             },
         ) as VertexConsumer
         render(vc)

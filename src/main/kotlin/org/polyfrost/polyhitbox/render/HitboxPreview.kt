@@ -35,7 +35,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen
 import net.minecraft.client.renderer.RenderType
 *///?} else {
 /*import net.minecraft.client.gui.screen.game.inventory.SurvivalInventoryScreen
-import net.minecraft.client.render.platform.GlStateManager
+import com.mojang.blaze3d.platform.GlStateManager
 import net.minecraft.client.render.vertex.DefaultVertexFormat
 import net.minecraft.client.render.vertex.Tesselator
 import org.lwjgl.opengl.GL11

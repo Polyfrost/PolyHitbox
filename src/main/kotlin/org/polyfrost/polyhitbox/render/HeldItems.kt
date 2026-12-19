@@ -1,12 +1,9 @@
 package org.polyfrost.polyhitbox.render
 
-//? if >1.8.9 {
+//? if >1.8.9
 import net.minecraft.core.registries.BuiltInRegistries
-import net.minecraft.world.item.Item
-//?} else {
-/*import net.minecraft.item.Item
-*///?}
 import net.minecraft.world.entity.player.Player
+import net.minecraft.world.item.Item
 import org.polyfrost.polyhitbox.config.ModConfig
 
 // Runs every frame, so matches are cached per held Item and the registry is only hit when the item changes
@@ -62,7 +59,7 @@ object HeldItems {
         if (main.matches(player.mainHandItem.item, ids)) return true
         return ModConfig.includeOffhand && off.matches(player.offhandItem.item, ids)
         //?} else {
-        /*return main.matches(player.itemInHand?.item, ids)
+        /*return main.matches(player.mainHandItem?.item, ids)
         *///?}
     }
 

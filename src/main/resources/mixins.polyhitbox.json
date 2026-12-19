@@ -1,18 +1,9 @@
 {
   "required": true,
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "${java}",
   "minVersion": "0.8",
   "package": "org.polyfrost.polyhitbox.mixin",
   "refmap": "mixins.polyhitbox.refmap.json",
-  "plugin": "org.polyfrost.polyhitbox.PolyHitboxMixinPlugin",
-  "client": [
-    "BlockCacheMixin",
-    "FogCaptureMixin",
-    "FovAccessor",
-    "HitboxRenderMixin",
-    "VanillaHitboxKeyMixin",
-    "VanillaHitboxMixin"
-  ],
   "injectors": {
     "defaultRequire": 1
   }

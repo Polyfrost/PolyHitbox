@@ -6,7 +6,7 @@ package org.polyfrost.polyhitbox.legacy;
 public interface EntityCompat {
     default boolean hasIndirectPassenger(Entity passenger) {
         for (Entity rider = ((Entity) (Object) this).rider; rider != null; rider = rider.rider) {
-            if (rider == passenger) return true;
+            if (rider.equals(passenger)) return true;
         }
         return false;
     }

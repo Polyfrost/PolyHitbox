@@ -13,12 +13,19 @@ accessible method net/minecraft/client/renderer/rendertype/RenderType create (Lj
 #accessible field net/minecraft/client/renderer/RenderPipelines GUI_SNIPPET Lcom/mojang/blaze3d/pipeline/RenderPipeline$Snippet;
 #?}
 
+#? if >= 1.21.4 && < 26.1 {
+#accessible method net/minecraft/client/renderer/GameRenderer getFov (Lnet/minecraft/client/Camera;FZ)F
+#?} elif > 1.8.9 && < 1.21.4 {
+#accessible method net/minecraft/client/renderer/GameRenderer getFov (Lnet/minecraft/client/Camera;FZ)D
+#?}
+
 #? if <= 1.21.1 {
 #accessible field net/minecraft/world/entity/projectile/AbstractArrow inGround Z
 #?}
 
 #? if = 1.8.9 {
 #accessible field net/minecraft/client/Minecraft timer Lnet/minecraft/client/Timer;
+#accessible method net/minecraft/client/renderer/GameRenderer getFov (FZ)F
 #inject-interface net/minecraft/client/Timer org/polyfrost/polyhitbox/legacy/TimerCompat
 #inject-interface net/minecraft/client/Options org/polyfrost/polyhitbox/legacy/OptionsCompat
 #inject-interface net/minecraft/client/multiplayer/ClientLevel org/polyfrost/polyhitbox/legacy/ClientLevelCompat

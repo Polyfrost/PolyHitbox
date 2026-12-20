@@ -1,3 +1,12 @@
+## 1.5.0
+- Added Blend Modes
+- Added Screen-Space hitbox rendering
+- Added Corners Only to Line Style, in both 2D and 3D
+- Added separate settings for Ender Pearls, Snowballs, Eggs, and Wind Charges
+- Added a live preview
+- Added support for Minecraft 26.4.1
+- Updated to OneConfig 1.12.1
+
 ## 1.4.8
 - Improved hitbox rendering performance
 - Fixed hitboxes looking wrong with Cera shaders

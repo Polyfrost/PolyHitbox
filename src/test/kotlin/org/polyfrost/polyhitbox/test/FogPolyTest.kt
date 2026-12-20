@@ -332,6 +332,33 @@ class FogPolyTest {
     }
     //?}
 
+    //? if >=1.21.8 {
+    @Test
+    fun `screen axes stay perpendicular when nausea skews the projection`() {
+        fun field(name: String) = HitboxRenderer::class.java.getDeclaredField(name).apply { isAccessible = true }
+        fun axis(name: String) = listOf("X", "Y", "Z").map { field(name + it).getDouble(null) }
+        fun dot(a: List<Double>, b: List<Double>) = a.zip(b).sumOf { (x, y) -> x * y }
+        listOf("fwdX" to 0.0, "fwdY" to 0.6, "fwdZ" to 0.8).forEach { (name, value) -> field(name).setDouble(null, value) }
+        HitboxRenderer.setRight(0.9, 0.3, 0.1)
+        val axes = listOf(axis("fwd"), axis("right"), axis("down"))
+        for (i in 0..2) for (j in 0..2) assertEquals(if (i == j) 1.0 else 0.0, dot(axes[i], axes[j]), 1.0e-9)
+    }
+
+    @Test
+    fun `fog fades each blend mode to the color that changes nothing`() {
+        try {
+            HitboxFog.capture(0.5f, 0.6f, 0.7f, 1f, 0f, 4f, Float.MAX_VALUE, Float.MAX_VALUE)
+            val argb = 0x80336699.toInt()
+            assertEquals(0x808099B3.toInt(), HitboxFog.apply(4.0, 0.0, argb))
+            assertEquals(0x80000000.toInt(), HitboxFog.apply(4.0, 0.0, argb, HitboxConfig.BLEND_ADDITIVE))
+            assertEquals(0x80000000.toInt(), HitboxFog.apply(4.0, 0.0, argb, HitboxConfig.BLEND_SUBTRACT))
+            assertEquals(0x80FFFFFF.toInt(), HitboxFog.apply(4.0, 0.0, argb, HitboxConfig.BLEND_MULTIPLY))
+        } finally {
+            HitboxFog.capture(0f, 0f, 0f, 0f, Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE)
+        }
+    }
+    //?}
+
     //? if <1.21.8 && >1.8.9 {
     /*@Test
     fun `smooth fog follows the vanilla shape and curve`() {

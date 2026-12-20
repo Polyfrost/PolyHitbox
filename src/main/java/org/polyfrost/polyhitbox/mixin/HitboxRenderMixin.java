@@ -1,6 +1,8 @@
 package org.polyfrost.polyhitbox.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
+//? if >=26.3
+import com.mojang.renderpearl.api.commands.RenderPass;
 //? if <1.21.11 && >1.8.9
 //import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -35,6 +37,29 @@ public class HitboxRenderMixin {
     private void polyhitbox$submit(LevelRenderState levelRenderState, SubmitNodeCollector collector, boolean renderOutline, CallbackInfo ci) {
         HitboxRenderer.INSTANCE.submitHitboxes(levelRenderState.cameraRenderState, collector);
     }
+
+    //? if >=26.3 {
+    @Inject(method = "executeOit", at = @At("HEAD"))
+    private void polyhitbox$prepareWaitingBlends(CallbackInfo ci) {
+        HitboxRenderer.INSTANCE.prepareWaitingBlends();
+    }
+
+    @Inject(
+        method = "executeOit",
+        //? if >=26.4 {
+        at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/pipeline/RenderPipelines;OIT_COMPOSITE:Lcom/mojang/blaze3d/pipeline/RenderPipeline;")
+        //?} else
+        //at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/RenderPipelines;OIT_COMPOSITE:Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;")
+    )
+    private void polyhitbox$drawBlendsBehind(CallbackInfo ci, @Local RenderPass pass) {
+        HitboxRenderer.INSTANCE.drawBlendsBehind(pass);
+    }
+
+    @Inject(method = "executeOutline", at = @At("HEAD"))
+    private void polyhitbox$drawBlendsInFront(CallbackInfo ci) {
+        HitboxRenderer.INSTANCE.drawBlendsInFront();
+    }
+    //?}
 }
 //?} elif >=26.1 {
 /*@Mixin(LevelRenderer.class)

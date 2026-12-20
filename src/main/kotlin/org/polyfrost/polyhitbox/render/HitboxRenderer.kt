@@ -27,6 +27,10 @@ import net.minecraft.world.entity.projectile.arrow.AbstractArrow
 /*import net.minecraft.world.entity.projectile.AbstractArrow
 *///?}
 import net.minecraft.world.level.Level
+//? if >1.8.9 {
+import org.joml.Matrix4f
+import org.joml.Vector3f
+//?}
 import org.polyfrost.polyhitbox.api.HitboxColorContext
 import org.polyfrost.polyhitbox.api.HitboxColorProvider
 import org.polyfrost.polyhitbox.api.HitboxColors
@@ -41,13 +45,23 @@ import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 import kotlin.math.tan
 
-//? if >=26.3
+//? if >=26.4
+import net.minecraft.client.renderer.RenderPassLayouts
+//? if >=26.3 {
+import com.mojang.renderpearl.api.commands.RenderPass
+import net.minecraft.client.renderer.StagedVertexBuffer
+import net.minecraft.client.renderer.rendertype.PreparedRenderType
+import net.minecraft.client.renderer.rendertype.RenderType
 import net.minecraft.util.Util
+import java.util.Optional
+import java.util.OptionalDouble
+//?}
 //? if = 1.8.9 {
 /*import net.minecraft.client.render.platform.GlStateManager
 import net.minecraft.client.render.platform.MemoryTracker
@@ -68,6 +82,8 @@ object HitboxRenderer {
     private const val OPAQUE_PASS = 1
     private const val TRANSLUCENT_PASS = 2
 
+    private const val BLEND_PASS = 4
+
     private const val EPSILON = 1.0e-12
 
     private const val NEAR_PLANE = 0.05
@@ -78,10 +94,16 @@ object HitboxRenderer {
     // Thinned lines stop at one framebuffer pixel since narrower ones can miss every pixel and drop out
     private const val MIN_THIN_PX = 1.0
 
+    private const val FLAT_NEAR = 0.1
+
     // How far a model may hang outside its hitbox, matching vanilla culling
     private const val MODEL_MARGIN = 0.5
 
     private const val CONTACT = 1.0e-4
+
+    private const val MAX_MITER = 4.0
+
+    private const val LINE_END = 1.0e-9
 
     // Matches vanilla rendertype_lines.vsh (VIEW_SHRINK = 1 - 1/256) + VIEW_OFFSET_Z_LAYERING (1 - 1/4096)
     internal const val VIEW_OFFSET_SCALE = (1.0 - 1.0 / 256.0) * (1.0 - 1.0 / 4096.0)
@@ -96,6 +118,20 @@ object HitboxRenderer {
     private var fwdX = 0.0
     private var fwdY = 0.0
     private var fwdZ = 0.0
+
+    private var rightX = 0.0
+    private var rightY = 0.0
+    private var rightZ = 0.0
+
+    private var downX = 0.0
+    private var downY = 0.0
+    private var downZ = 0.0
+
+    private val projection = FloatArray(16)
+
+    private var eyeOffsetX = 0.0
+    private var eyeOffsetY = 0.0
+    private var eyeOffsetZ = 0.0
 
     private var partialTicks = 0f
 
@@ -142,6 +178,8 @@ object HitboxRenderer {
         fwdX = forward.x().toDouble()
         fwdY = forward.y().toDouble()
         fwdZ = forward.z().toDouble()
+        val left = camera.leftVector()
+        setRight(-left.x().toDouble(), -left.y().toDouble(), -left.z().toDouble())
     }
     //?} elif >1.8.9 {
     /*private fun readCamera(camera: Camera) {
@@ -153,13 +191,12 @@ object HitboxRenderer {
         fwdX = forward.x.toDouble()
         fwdY = forward.y.toDouble()
         fwdZ = forward.z.toDouble()
+        val left = camera.leftVector
+        setRight(-left.x.toDouble(), -left.y.toDouble(), -left.z.toDouble())
     }
     *///?} else {
     /*private val modelView = MemoryTracker.createFloatBuffer(16)
-
-    private var eyeOffsetX = 0.0
-    private var eyeOffsetY = 0.0
-    private var eyeOffsetZ = 0.0
+    private val projectionBuffer = MemoryTracker.createFloatBuffer(16)
 
     // 1.8.9 bakes the eye offset, third person and bobbing into the modelview
     private fun readCamera(camera: Entity) {
@@ -182,8 +219,70 @@ object HitboxRenderer {
         fwdX = fx / length
         fwdY = fy / length
         fwdZ = fz / length
+        setRight(m.get(0) / length, m.get(4) / length, m.get(8) / length)
+        GlStateManager.getFloat(GL11.GL_PROJECTION_MATRIX, projectionBuffer)
+        for (i in 0 until 16) projection[i] = projectionBuffer.get(i)
     }
     *///?}
+
+    //? if >1.8.9 {
+    @JvmStatic
+    fun captureProjection(matrix: Matrix4f) {
+        matrix.get(projection)
+        matrix.perspectiveOrigin(projectionEye)
+    }
+
+    private val projectionEye = Vector3f()
+
+    internal fun moveToRealEye() {
+        val x = projectionEye.x.toDouble()
+        val y = projectionEye.y.toDouble()
+        val z = projectionEye.z.toDouble()
+        if (!(x + y + z).isFinite()) {
+            eyeOffsetX = 0.0
+            eyeOffsetY = 0.0
+            eyeOffsetZ = 0.0
+            return
+        }
+        eyeOffsetX = x * rightX - y * downX - z * fwdX
+        eyeOffsetY = x * rightY - y * downY - z * fwdY
+        eyeOffsetZ = x * rightZ - y * downZ - z * fwdZ
+        camX += eyeOffsetX
+        camY += eyeOffsetY
+        camZ += eyeOffsetZ
+        fun axis(row: Int, right: Double, down: Double, forward: Double) =
+            (projection[row] * right - projection[row + 4] * down - projection[row + 8] * forward) / rowLength(row)
+        val rx = axis(0, rightX, downX, fwdX)
+        val ry = axis(0, rightY, downY, fwdY)
+        val rz = axis(0, rightZ, downZ, fwdZ)
+        val fx = axis(3, rightX, downX, fwdX)
+        val fy = axis(3, rightY, downY, fwdY)
+        val fz = axis(3, rightZ, downZ, fwdZ)
+        fwdX = fx
+        fwdY = fy
+        fwdZ = fz
+        setRight(rx, ry, rz)
+    }
+    //?}
+
+    private fun rowLength(row: Int): Double {
+        val x = projection[row].toDouble()
+        val y = projection[row + 4].toDouble()
+        val z = projection[row + 8].toDouble()
+        return sqrt(x * x + y * y + z * z)
+    }
+
+    internal fun setRight(x: Double, y: Double, z: Double) {
+        // Nausea shears the projection, so its right axis can lean into forward
+        val along = x * fwdX + y * fwdY + z * fwdZ
+        val length = sqrt(x * x + y * y + z * z - along * along)
+        rightX = (x - along * fwdX) / length
+        rightY = (y - along * fwdY) / length
+        rightZ = (z - along * fwdZ) / length
+        downX = fwdY * rightZ - fwdZ * rightY
+        downY = fwdZ * rightX - fwdX * rightZ
+        downZ = fwdX * rightY - fwdY * rightX
+    }
 
     //? if >=1.21.4 {
     private fun partialTick(): Float = Minecraft.getInstance().deltaTracker.getGameTimeDeltaPartialTick(false)
@@ -212,6 +311,8 @@ object HitboxRenderer {
         val player = mc.player ?: return false
         val camera = mc.entityRenderDispatcher.camera ?: return false
         readCamera(camera)
+        //? if >1.8.9
+        moveToRealEye()
         HitboxFog.beginFrame()
         partialTicks = partialTick()
         updateRibbonScale(effectiveFov(camera), mc.window.height)
@@ -257,7 +358,7 @@ object HitboxRenderer {
     }
 
     // Worked out once per frame so both passes agree on each element's alpha
-    private class Drawn {
+    internal class Drawn {
         lateinit var config: HitboxConfig
         var passes = 0
 
@@ -286,7 +387,7 @@ object HitboxRenderer {
         var clampSquash = 0.0
 
         fun color(argb: Int): Int {
-            passes = passes or passOf(argb)
+            passes = passes or passOf(argb, config.blendMode)
             return argb
         }
     }
@@ -294,8 +395,11 @@ object HitboxRenderer {
     private val drawn = ArrayList<Drawn>()
     private var drawnCount = 0
 
+    private var framePasses = 0
+
     private fun clearDrawn() {
         drawnCount = 0
+        framePasses = 0
     }
 
     private fun addDrawn(entity: Entity, config: HitboxConfig) {
@@ -349,6 +453,7 @@ object HitboxRenderer {
         d.clampInvTarget = clampInvTarget
         d.clampInvFar = clampInvFar
         d.clampSquash = clampSquash
+        framePasses = framePasses or d.passes
     }
 
     private fun configFor(entity: Entity): HitboxConfig? {
@@ -386,7 +491,15 @@ object HitboxRenderer {
         }
     }
 
-    private fun passOf(argb: Int): Int = if (argb ushr 24 == 255) OPAQUE_PASS else TRANSLUCENT_PASS
+    private fun passOf(argb: Int, blend: Int): Int = when {
+        blend != HitboxConfig.BLEND_NORMAL -> blendPass(blend)
+        argb ushr 24 == 255 -> OPAQUE_PASS
+        else -> TRANSLUCENT_PASS
+    }
+
+    private fun blendPass(mode: Int): Int = BLEND_PASS shl (mode - HitboxConfig.BLEND_ADDITIVE)
+
+    private fun drawsBlend(mode: Int): Boolean = framePasses and blendPass(mode) != 0
 
     //? if >=26.3 {
     private fun vanillaVisible(entity: Entity, player: Player): Boolean {
@@ -474,34 +587,265 @@ object HitboxRenderer {
         return result
     }
 
+    private var blendMode = HitboxConfig.BLEND_NORMAL
+
     private fun drawEntity(vc: VertexConsumer, d: Drawn, pass: Int) {
         val config = d.config
+        blendMode = config.blendMode
         clamping = d.clamps
         clampInvTarget = d.clampInvTarget
         clampInvFar = d.clampInvFar
         clampSquash = d.clampSquash
 
-        if (config.showSide && passOf(d.sideArgb) == pass) {
+        if (config.flat) {
+            drawFlat(vc, d, pass)
+            drawViewRay(vc, d, pass)
+            return
+        }
+        if (config.showSide && passOf(d.sideArgb, config.blendMode) == pass) {
             lineLayering = false
             classifyFog(d.minX, d.minY, d.minZ, d.maxX, d.maxY, d.maxZ, 0f)
-            fillBox(vc, d.minX, d.minY, d.minZ, d.maxX, d.maxY, d.maxZ, d.sideArgb)
+            fillBox(vc, d.minX, d.minY, d.minZ, d.maxX, d.maxY, d.maxZ, d.sideArgb, config.blendMode == HitboxConfig.BLEND_INVERT)
         }
         lineLayering = true
-        if (config.showOutline && passOf(d.outlineArgb) == pass) {
+        if (config.showOutline && passOf(d.outlineArgb, config.blendMode) == pass) {
             val thickness = config.outlineThickness
             classifyFog(d.minX, d.minY, d.minZ, d.maxX, d.maxY, d.maxZ, thickness)
-            styledBox(vc, config, d.minX, d.minY, d.minZ, d.maxX, d.maxY, d.maxZ, d.outlineArgb, thickness)
+            styledBox(vc, config, config.lineMode, d.minX, d.minY, d.minZ, d.maxX, d.maxY, d.maxZ, d.outlineArgb, thickness)
         }
-        if (config.showEyeHeight && passOf(d.eyeHeightArgb) == pass) {
+        if (config.showEyeHeight && passOf(d.eyeHeightArgb, config.blendMode) == pass) {
             val thickness = config.eyeHeightThickness
             classifyFog(d.minX, d.eyeY - 0.01, d.minZ, d.maxX, d.eyeY + 0.01, d.maxZ, thickness)
-            styledBox(vc, config, d.minX, d.eyeY - 0.01, d.minZ, d.maxX, d.eyeY + 0.01, d.maxZ, d.eyeHeightArgb, thickness)
+            styledBox(vc, config, config.innerLineMode, d.minX, d.eyeY - 0.01, d.minZ, d.maxX, d.eyeY + 0.01, d.maxZ, d.eyeHeightArgb, thickness)
         }
-        if (config.showViewRay && passOf(d.viewRayArgb) == pass) {
+        drawViewRay(vc, d, pass)
+    }
+
+    private fun drawViewRay(vc: VertexConsumer, d: Drawn, pass: Int) {
+        val config = d.config
+        if (config.showViewRay && passOf(d.viewRayArgb, config.blendMode) == pass) {
             clamping = false
             viewRay(vc, config, d.rayStartX, d.eyeY, d.rayStartZ, d.rayEndX, d.rayEndY, d.rayEndZ, d.viewRayArgb, config.viewRayThickness)
         }
         lineLayering = false
+    }
+
+    private val flat = FlatShape()
+    private val cornerRight = DoubleArray(8)
+    private val cornerDown = DoubleArray(8)
+    private val cornerDepth = DoubleArray(8)
+    private var flatDepth = 0.0
+    private var flatFloor = 0.0
+
+    internal fun drawFlat(vc: VertexConsumer, d: Drawn, pass: Int) {
+        val config = d.config
+        val blend = config.blendMode
+        val side = config.showSide && passOf(d.sideArgb, blend) == pass
+        val outline = config.showOutline && passOf(d.outlineArgb, blend) == pass
+        val eyeHeight = config.showEyeHeight && passOf(d.eyeHeightArgb, blend) == pass
+        if (!side && !outline && !eyeHeight) return
+        if (!flatten(d)) return
+        classifyFlatFog(4f * max(config.outlineThickness, config.eyeHeightThickness))
+        if (side) {
+            lineLayering = false
+            var i = 1
+            while (i + 1 < flat.n) {
+                val last = min(i + 2, flat.n - 1)
+                flatQuad(vc, flat.x[0], flat.y[0], flat.x[i], flat.y[i], flat.x[i + 1], flat.y[i + 1], flat.x[last], flat.y[last], d.sideArgb)
+                i += 2
+            }
+        }
+        lineLayering = true
+        if (outline) flatOutline(vc, config, d.outlineArgb)
+        if (eyeHeight) {
+            val x = (d.minX + d.maxX) * 0.5
+            val z = (d.minZ + d.maxZ) * 0.5
+            val depth = x * fwdX + d.eyeY * fwdY + z * fwdZ
+            val y = (x * downX + d.eyeY * downY + z * downZ) / depth
+            if (depth >= NEAR_PLANE && flat.chord(y)) {
+                val half = flatHalfWidth(config.eyeHeightThickness)
+                val from = flat.chordStart
+                val length = flat.chordEnd - from
+                linePieces(config.innerLineMode, length, flatDash(config, length)) { start, end ->
+                    flatQuad(vc, from + start, y - half, from + end, y - half, from + end, y + half, from + start, y + half, d.eyeHeightArgb)
+                }
+            }
+        }
+        lineLayering = false
+    }
+
+    private fun flatten(d: Drawn): Boolean {
+        for (i in 0 until 8) {
+            val x = if (i and 1 == 0) d.minX else d.maxX
+            val y = if (i and 2 == 0) d.minY else d.maxY
+            val z = if (i and 4 == 0) d.minZ else d.maxZ
+            cornerRight[i] = x * rightX + y * rightY + z * rightZ
+            cornerDown[i] = x * downX + y * downY + z * downZ
+            cornerDepth[i] = x * fwdX + y * fwdY + z * fwdZ
+        }
+        flat.clear()
+        val closest = flat.addBox(cornerRight, cornerDown, cornerDepth, NEAR_PLANE)
+        if (closest.isNaN()) return false
+        val config = d.config
+        val middle = ((d.minX + d.maxX) * fwdX + (d.minY + d.maxY) * fwdY + (d.minZ + d.maxZ) * fwdZ) * 0.5
+        flatDepth = max(if (d.clamps) closest else middle, FLAT_NEAR)
+        flatFloor = d.minY
+        val pixel = 2.0 * ribbonScale / HitboxConfig.VANILLA_WIDTH
+        if (!flat.build(config.flatShape, pixel * 0.5, screenEdge(0), screenEdge(1))) return false
+        if (config.flatKeepOnScreen) {
+            val inset = pixel * (config.outlineThickness * HitboxConfig.VANILLA_WIDTH * 0.5 + 1.0)
+            for (axis in 0..1) {
+                clipToScreen(axis, 1.0, inset)
+                clipToScreen(axis, -1.0, inset)
+            }
+        }
+        return flat.n >= 3
+    }
+
+    private fun clipToScreen(axis: Int, sign: Double, inset: Double) {
+        flat.clip(if (axis == 0) sign else 0.0, if (axis == 1) sign else 0.0, screenEdge(axis) - inset)
+    }
+
+    private fun screenEdge(axis: Int): Double = rowLength(3) / rowLength(axis)
+
+    private fun flatHalfWidth(thickness: Float): Double = thickness * ribbonScale * widthDepth(flatDepth, thickness) / flatDepth
+
+    private fun flatDash(config: HitboxConfig, length: Double): Double =
+        max(max(config.dashFactor * DASH_STEP, MIN_DASH) / flatDepth, length / MAX_DASHES)
+
+    private fun flatOutline(vc: VertexConsumer, config: HitboxConfig, argb: Int) {
+        val half = flatHalfWidth(config.outlineThickness)
+        val n = flat.n
+        val x = flat.x
+        val y = flat.y
+        for (i in 0 until n) {
+            val j = (i + 1) % n
+            val length = hypot(x[j] - x[i], y[j] - y[i])
+            val ux = (x[j] - x[i]) / length
+            val uy = (y[j] - y[i]) / length
+            val startLean = lean((i + n - 1) % n, i, ux, uy) * half
+            val endLean = -lean(j, (j + 1) % n, ux, uy) * half
+            linePieces(config.lineMode, length, flatDash(config, length)) { start, end ->
+                val from = if (start == 0.0) startLean else 0.0
+                val to = if (end > length - LINE_END) endLean else 0.0
+                // The inner edge stops where its two corners meet, so a short piece never folds over itself
+                val inner = min(1.0, (end - start) / (from - to))
+                flatQuad(
+                    vc,
+                    x[i] + ux * (start - from) + uy * half, y[i] + uy * (start - from) - ux * half,
+                    x[i] + ux * (end - to) + uy * half, y[i] + uy * (end - to) - ux * half,
+                    x[i] + ux * (end + to * inner) - uy * half, y[i] + uy * (end + to * inner) + ux * half,
+                    x[i] + ux * (start + from * inner) - uy * half, y[i] + uy * (start + from * inner) + ux * half,
+                    argb,
+                )
+            }
+        }
+    }
+
+    private fun lean(from: Int, to: Int, ux: Double, uy: Double): Double {
+        val dx = flat.x[to] - flat.x[from]
+        val dy = flat.y[to] - flat.y[from]
+        val length = hypot(dx, dy)
+        val cross = (dx * uy - dy * ux) / length
+        val dot = (dx * ux + dy * uy) / length
+        return min(abs(cross) / max(1.0 + dot, EPSILON), MAX_MITER)
+    }
+
+    private fun flatDepthAt(x: Double, y: Double): Double {
+        val slope = fwdY + x * rightY + y * downY
+        if (flatFloor >= 0.0 || slope * flatDepth >= flatFloor) return flatDepth
+        return max(flatFloor / slope * VIEW_OFFSET_SCALE, min(flatDepth, FLAT_NEAR))
+    }
+
+    private fun aboveFloor(x: Double, y: Double): Double =
+        if (flatFloor >= 0.0) 1.0 else (fwdY + x * rightY + y * downY) * flatDepth - flatFloor
+
+    private val quadX = DoubleArray(4)
+    private val quadY = DoubleArray(4)
+    private val quadAbove = DoubleArray(4)
+    // Six fits a cut through all four sides, which rounding can cause on a nearly flat quad
+    private val cutX = DoubleArray(6)
+    private val cutY = DoubleArray(6)
+
+    private fun flatQuad(
+        vc: VertexConsumer,
+        x1: Double, y1: Double, x2: Double, y2: Double, x3: Double, y3: Double, x4: Double, y4: Double,
+        argb: Int,
+    ) {
+        val a1 = aboveFloor(x1, y1)
+        val a2 = aboveFloor(x2, y2)
+        val a3 = aboveFloor(x3, y3)
+        val a4 = aboveFloor(x4, y4)
+        if (min(min(a1, a2), min(a3, a4)) >= 0.0 || max(max(a1, a2), max(a3, a4)) <= 0.0) {
+            flatPiece(vc, x1, y1, x2, y2, x3, y3, x4, y4, argb)
+            return
+        }
+        quadX[0] = x1; quadX[1] = x2; quadX[2] = x3; quadX[3] = x4
+        quadY[0] = y1; quadY[1] = y2; quadY[2] = y3; quadY[3] = y4
+        quadAbove[0] = a1; quadAbove[1] = a2; quadAbove[2] = a3; quadAbove[3] = a4
+        for (above in 0..1) {
+            var n = 0
+            for (i in 0..3) {
+                val j = (i + 1) % 4
+                val inside = quadAbove[i] >= 0.0 == (above == 1)
+                if (inside) {
+                    cutX[n] = quadX[i]
+                    cutY[n++] = quadY[i]
+                }
+                if (quadAbove[i] >= 0.0 != quadAbove[j] >= 0.0) {
+                    val t = quadAbove[i] / (quadAbove[i] - quadAbove[j])
+                    cutX[n] = quadX[i] + (quadX[j] - quadX[i]) * t
+                    cutY[n++] = quadY[i] + (quadY[j] - quadY[i]) * t
+                }
+            }
+            var i = 1
+            while (i + 1 < n) {
+                val last = min(i + 2, n - 1)
+                flatPiece(vc, cutX[0], cutY[0], cutX[i], cutY[i], cutX[i + 1], cutY[i + 1], cutX[last], cutY[last], argb)
+                i += 2
+            }
+        }
+    }
+
+    private fun flatPiece(
+        vc: VertexConsumer,
+        x1: Double, y1: Double, x2: Double, y2: Double, x3: Double, y3: Double, x4: Double, y4: Double,
+        argb: Int,
+    ) {
+        val d1 = flatDepthAt(x1, y1)
+        val d2 = flatDepthAt(x2, y2)
+        val d3 = flatDepthAt(x3, y3)
+        val d4 = flatDepthAt(x4, y4)
+        quad(
+            vc,
+            (fwdX + x1 * rightX + y1 * downX) * d1, (fwdY + x1 * rightY + y1 * downY) * d1, (fwdZ + x1 * rightZ + y1 * downZ) * d1,
+            (fwdX + x2 * rightX + y2 * downX) * d2, (fwdY + x2 * rightY + y2 * downY) * d2, (fwdZ + x2 * rightZ + y2 * downZ) * d2,
+            (fwdX + x3 * rightX + y3 * downX) * d3, (fwdY + x3 * rightY + y3 * downY) * d3, (fwdZ + x3 * rightZ + y3 * downZ) * d3,
+            (fwdX + x4 * rightX + y4 * downX) * d4, (fwdY + x4 * rightY + y4 * downY) * d4, (fwdZ + x4 * rightZ + y4 * downZ) * d4,
+            argb,
+        )
+    }
+
+    private fun classifyFlatFog(thickness: Float) {
+        var minX = Double.MAX_VALUE
+        var minY = Double.MAX_VALUE
+        var minZ = Double.MAX_VALUE
+        var maxX = -Double.MAX_VALUE
+        var maxY = -Double.MAX_VALUE
+        var maxZ = -Double.MAX_VALUE
+        for (i in 0 until flat.n) {
+            val depth = flatDepthAt(flat.x[i], flat.y[i])
+            val x = (fwdX + flat.x[i] * rightX + flat.y[i] * downX) * depth
+            val y = (fwdY + flat.x[i] * rightY + flat.y[i] * downY) * depth
+            val z = (fwdZ + flat.x[i] * rightZ + flat.y[i] * downZ) * depth
+            minX = min(minX, x)
+            minY = min(minY, y)
+            minZ = min(minZ, z)
+            maxX = max(maxX, x)
+            maxY = max(maxY, y)
+            maxZ = max(maxZ, z)
+        }
+        classifyFog(minX, minY, minZ, maxX, maxY, maxZ, thickness)
     }
 
     internal fun viewRay(
@@ -511,59 +855,54 @@ object HitboxRenderer {
     ) {
         lineLayering = true
         classifyFog(min(ax, bx), min(ay, by), min(az, bz), max(ax, bx), max(ay, by), max(az, bz), thickness)
-        styledEdge(vc, config, ax, ay, az, bx, by, bz, argb, thickness)
+        styledEdge(vc, config, config.innerLineMode, ax, ay, az, bx, by, bz, argb, thickness)
         lineLayering = false
     }
 
     private fun styledBox(
-        vc: VertexConsumer, config: HitboxConfig,
+        vc: VertexConsumer, config: HitboxConfig, mode: Int,
         minX: Double, minY: Double, minZ: Double, maxX: Double, maxY: Double, maxZ: Double,
         argb: Int, thickness: Float,
     ) {
-        styledEdge(vc, config, minX, minY, minZ, maxX, minY, minZ, argb, thickness)
-        styledEdge(vc, config, maxX, minY, minZ, maxX, minY, maxZ, argb, thickness)
-        styledEdge(vc, config, maxX, minY, maxZ, minX, minY, maxZ, argb, thickness)
-        styledEdge(vc, config, minX, minY, maxZ, minX, minY, minZ, argb, thickness)
-        styledEdge(vc, config, minX, maxY, minZ, maxX, maxY, minZ, argb, thickness)
-        styledEdge(vc, config, maxX, maxY, minZ, maxX, maxY, maxZ, argb, thickness)
-        styledEdge(vc, config, maxX, maxY, maxZ, minX, maxY, maxZ, argb, thickness)
-        styledEdge(vc, config, minX, maxY, maxZ, minX, maxY, minZ, argb, thickness)
-        styledEdge(vc, config, minX, minY, minZ, minX, maxY, minZ, argb, thickness)
-        styledEdge(vc, config, maxX, minY, minZ, maxX, maxY, minZ, argb, thickness)
-        styledEdge(vc, config, maxX, minY, maxZ, maxX, maxY, maxZ, argb, thickness)
-        styledEdge(vc, config, minX, minY, maxZ, minX, maxY, maxZ, argb, thickness)
+        styledEdge(vc, config, mode, minX, minY, minZ, maxX, minY, minZ, argb, thickness)
+        styledEdge(vc, config, mode, maxX, minY, minZ, maxX, minY, maxZ, argb, thickness)
+        styledEdge(vc, config, mode, maxX, minY, maxZ, minX, minY, maxZ, argb, thickness)
+        styledEdge(vc, config, mode, minX, minY, maxZ, minX, minY, minZ, argb, thickness)
+        styledEdge(vc, config, mode, minX, maxY, minZ, maxX, maxY, minZ, argb, thickness)
+        styledEdge(vc, config, mode, maxX, maxY, minZ, maxX, maxY, maxZ, argb, thickness)
+        styledEdge(vc, config, mode, maxX, maxY, maxZ, minX, maxY, maxZ, argb, thickness)
+        styledEdge(vc, config, mode, minX, maxY, maxZ, minX, maxY, minZ, argb, thickness)
+        styledEdge(vc, config, mode, minX, minY, minZ, minX, maxY, minZ, argb, thickness)
+        styledEdge(vc, config, mode, maxX, minY, minZ, maxX, maxY, minZ, argb, thickness)
+        styledEdge(vc, config, mode, maxX, minY, maxZ, maxX, maxY, maxZ, argb, thickness)
+        styledEdge(vc, config, mode, minX, minY, maxZ, minX, maxY, maxZ, argb, thickness)
     }
 
     private fun styledEdge(
-        vc: VertexConsumer, config: HitboxConfig,
+        vc: VertexConsumer, config: HitboxConfig, mode: Int,
         ax: Double, ay: Double, az: Double, bx: Double, by: Double, bz: Double,
         argb: Int, thickness: Float,
     ) {
-        when (config.lineMode) {
-            HitboxConfig.DASHED -> {
-                val dx = bx - ax
-                val dy = by - ay
-                val dz = bz - az
-                val total = sqrt(dx * dx + dy * dy + dz * dz)
-                if (!total.isFinite() || total < 1.0e-6) return
-                val dashLength = max(max(config.dashFactor * DASH_STEP, MIN_DASH), total / MAX_DASHES)
-                val ux = dx / total
-                val uy = dy / total
-                val uz = dz / total
-                var start = 0.0
-                while (start < total) {
-                    val end = min(start + dashLength, total)
-                    ribbon(
-                        vc,
-                        ax + ux * start, ay + uy * start, az + uz * start,
-                        ax + ux * end, ay + uy * end, az + uz * end,
-                        thickness, argb,
-                    )
-                    start += dashLength * 2.0
-                }
-            }
-
-            else -> ribbon(vc, ax, ay, az, bx, by, bz, thickness, argb)
+        if (mode == HitboxConfig.NORMAL) {
+            ribbon(vc, ax, ay, az, bx, by, bz, thickness, argb)
+            return
+        }
+        val dx = bx - ax
+        val dy = by - ay
+        val dz = bz - az
+        val total = sqrt(dx * dx + dy * dy + dz * dz)
+        if (!total.isFinite() || total < 1.0e-6) return
+        val dashLength = max(max(config.dashFactor * DASH_STEP, MIN_DASH), total / MAX_DASHES)
+        val ux = dx / total
+        val uy = dy / total
+        val uz = dz / total
+        linePieces(mode, total, dashLength) { start, end ->
+            ribbon(
+                vc,
+                ax + ux * start, ay + uy * start, az + uz * start,
+                ax + ux * end, ay + uy * end, az + uz * end,
+                thickness, argb,
+            )
         }
     }
 
@@ -766,14 +1105,15 @@ object HitboxRenderer {
     internal fun fillBox(
         vc: VertexConsumer,
         minX: Double, minY: Double, minZ: Double, maxX: Double, maxY: Double, maxZ: Double,
-        argb: Int,
+        argb: Int, once: Boolean = false,
     ) {
-        quad(vc, minX, minY, minZ, maxX, minY, minZ, maxX, minY, maxZ, minX, minY, maxZ, argb)
-        quad(vc, minX, maxY, minZ, minX, maxY, maxZ, maxX, maxY, maxZ, maxX, maxY, minZ, argb)
-        quad(vc, minX, minY, minZ, minX, maxY, minZ, maxX, maxY, minZ, maxX, minY, minZ, argb)
-        quad(vc, minX, minY, maxZ, maxX, minY, maxZ, maxX, maxY, maxZ, minX, maxY, maxZ, argb)
-        quad(vc, minX, minY, minZ, minX, minY, maxZ, minX, maxY, maxZ, minX, maxY, minZ, argb)
-        quad(vc, maxX, minY, minZ, maxX, maxY, minZ, maxX, maxY, maxZ, maxX, minY, maxZ, argb)
+        val all = !once || (minX <= 0.0 && minY <= 0.0 && minZ <= 0.0 && maxX >= 0.0 && maxY >= 0.0 && maxZ >= 0.0)
+        if (all || minY > 0.0) quad(vc, minX, minY, minZ, maxX, minY, minZ, maxX, minY, maxZ, minX, minY, maxZ, argb)
+        if (all || maxY < 0.0) quad(vc, minX, maxY, minZ, minX, maxY, maxZ, maxX, maxY, maxZ, maxX, maxY, minZ, argb)
+        if (all || minZ > 0.0) quad(vc, minX, minY, minZ, minX, maxY, minZ, maxX, maxY, minZ, maxX, minY, minZ, argb)
+        if (all || maxZ < 0.0) quad(vc, minX, minY, maxZ, maxX, minY, maxZ, maxX, maxY, maxZ, minX, maxY, maxZ, argb)
+        if (all || minX > 0.0) quad(vc, minX, minY, minZ, minX, minY, maxZ, minX, maxY, maxZ, minX, maxY, minZ, argb)
+        if (all || maxX < 0.0) quad(vc, maxX, minY, minZ, maxX, maxY, minZ, maxX, maxY, maxZ, maxX, minY, maxZ, argb)
     }
 
     private val poly = FogPoly()
@@ -880,8 +1220,8 @@ object HitboxRenderer {
         if (!uniformKnown || argb != uniformArgb) {
             uniformKnown = true
             uniformArgb = argb
-            uniformColor = HitboxFog.apply(fogLoA, fogLoB, argb)
-            uniformHit = withinOneStep(uniformColor, HitboxFog.apply(fogHiA, fogHiB, argb))
+            uniformColor = HitboxFog.apply(fogLoA, fogLoB, argb, blendMode)
+            uniformHit = withinOneStep(uniformColor, HitboxFog.apply(fogHiA, fogHiB, argb, blendMode))
         }
         return uniformHit
     }
@@ -943,15 +1283,16 @@ object HitboxRenderer {
 
     private fun vertex(vc: VertexConsumer, poly: FogPoly, i: Int, argb: Int, slot: Int) {
         // Fog uses the true position to make sure drawing over the entity doesn't bypass fog
-        val color = HitboxFog.apply(poly.a[i], poly.b[i], argb)
+        val color = HitboxFog.apply(poly.a[i], poly.b[i], argb, blendMode)
         emit(vc, poly.x[i], poly.y[i], poly.z[i], color, slot)
     }
 
-    private fun emit(vc: VertexConsumer, x: Double, y: Double, z: Double, color: Int, slot: Int) {
+    private fun emit(vc: VertexConsumer, x: Double, y: Double, z: Double, argb: Int, slot: Int) {
+        val color = HitboxBlend.fade(argb, blendMode)
         val baseScale = if (clamping) depthScale(x, y, z) else 1.0
         val scale = if (lineLayering) min(baseScale, VIEW_OFFSET_SCALE) else baseScale
         //? if > 1.8.9 {
-        vc.addVertex((x * scale).toFloat(), (y * scale).toFloat(), (z * scale).toFloat()).setColor(color)
+        vc.addVertex((x * scale + eyeOffsetX).toFloat(), (y * scale + eyeOffsetY).toFloat(), (z * scale + eyeOffsetZ).toFloat()).setColor(color)
         //?} else {
         /*val o = slot * 4
         quadData[o] = (x * scale).toFloat().toRawBits()
@@ -969,7 +1310,11 @@ object HitboxRenderer {
 
     private val translucentGeometry = SubmitNodeCollector.CustomGeometryRenderer { _, buffer -> drawLevel(buffer, TRANSLUCENT_PASS) }
 
+    private val blendGeometry = HitboxRenderTypes.BLEND_MODES.map { mode -> SubmitNodeCollector.CustomGeometryRenderer { _, buffer -> drawLevel(buffer, blendPass(mode)) } }
+
     fun submitHitboxes(camera: CameraRenderState, collector: SubmitNodeCollector) {
+        //? if >=26.3
+        blendWaiting = false
         refreshBlockCache()
         if (!beginFrame(camera.cullFrustum)) return
         collectLevel()
@@ -977,7 +1322,55 @@ object HitboxRenderer {
         // Without blending the opaque type lands in the solid phase, which always runs first
         collector.submitCustomGeometry(identityPose, HitboxRenderTypes.opaque, opaqueGeometry)
         collector.submitCustomGeometry(identityPose, HitboxRenderTypes.translucent, translucentGeometry)
+        //? if >=26.3 {
+        blendWaiting = Minecraft.getInstance().gameRenderer.useImprovedTransparency()
+        if (blendWaiting) return
+        //?}
+        for ((i, mode) in HitboxRenderTypes.BLEND_MODES.withIndex()) {
+            if (drawsBlend(mode)) collector.submitCustomGeometry(identityPose, HitboxRenderTypes.blended(mode), blendGeometry[i])
+        }
     }
+
+    //? if >=26.3 {
+    private class WaitingBlend(val behind: PreparedRenderType, val inFront: PreparedRenderType, val draw: StagedVertexBuffer.Draw)
+
+    private var blendWaiting = false
+    private var waitingBlends = emptyList<WaitingBlend>()
+    private val blendBuffer by lazy { StagedVertexBuffer({ "PolyHitbox blended" }, RenderType.SMALL_BUFFER_SIZE) }
+
+    fun prepareWaitingBlends() {
+        if (!blendWaiting) return
+        blendWaiting = false
+        waitingBlends = HitboxRenderTypes.BLEND_MODES.filter(::drawsBlend).map { mode ->
+            val type = HitboxRenderTypes.blended(mode)
+            val draw = blendBuffer.appendDraw(type.format(), type.primitiveTopology())
+            drawLevel(blendBuffer.getVertexBuilder(draw), blendPass(mode))
+            WaitingBlend(HitboxRenderTypes.blendedBehind(mode).prepare(), type.prepare(), draw)
+        }
+        if (waitingBlends.isNotEmpty()) blendBuffer.upload()
+    }
+
+    fun drawBlendsBehind(pass: RenderPass) {
+        for (blend in waitingBlends) blend.behind.drawFromBuffer(blendBuffer.getExecuteInfo(blend.draw) ?: continue, pass)
+    }
+
+    fun drawBlendsInFront() {
+        if (waitingBlends.isEmpty()) return
+        val blends = waitingBlends
+        waitingBlends = emptyList()
+        try {
+            val target = Minecraft.getInstance().gameRenderer.mainRenderTarget()
+            val color = target.colorTextureView ?: return
+            val depth = target.depthTextureView ?: return
+            //~ if <26.4 'RenderPassLayouts.COLOR_DEPTH, color' -> 'color'
+            RenderSystem.getDevice().createCommandEncoder().createRenderPass({ "PolyHitbox blended" }, RenderPassLayouts.COLOR_DEPTH, color, Optional.empty(), depth, OptionalDouble.empty()).use { pass ->
+                for (blend in blends) blend.inFront.drawFromBuffer(blendBuffer.getExecuteInfo(blend.draw) ?: continue, pass)
+            }
+        } finally {
+            blendBuffer.endFrame()
+        }
+    }
+    //?}
     //?} elif >=1.21.10 {
     
     /*fun renderHitboxes(cull: Frustum?) {
@@ -993,6 +1386,12 @@ object HitboxRenderer {
         val translucent = HitboxRenderTypes.translucent
         drawLevel(buffer.getBuffer(translucent), TRANSLUCENT_PASS)
         buffer.endBatch(translucent)
+        for (mode in HitboxRenderTypes.BLEND_MODES) {
+            if (!drawsBlend(mode)) continue
+            val blended = HitboxRenderTypes.blended(mode)
+            drawLevel(buffer.getBuffer(blended), blendPass(mode))
+            buffer.endBatch(blended)
+        }
     }
 
     private fun drawTargetUsable(): Boolean {
@@ -1030,6 +1429,12 @@ object HitboxRenderer {
         val translucent = HitboxRenderTypes.translucent
         drawLevel(buffer.getBuffer(translucent), TRANSLUCENT_PASS)
         buffer.endBatch(translucent)
+        for (mode in HitboxRenderTypes.BLEND_MODES) {
+            if (!drawsBlend(mode)) continue
+            val blended = HitboxRenderTypes.blended(mode)
+            drawLevel(buffer.getBuffer(blended), blendPass(mode))
+            buffer.endBatch(blended)
+        }
         clearDrawn()
     }
     *///?} else {
@@ -1062,6 +1467,17 @@ object HitboxRenderer {
         buffer.begin(GL11.GL_QUADS, DefaultVertexFormat.POSITION_COLOR)
         drawLevel(buffer, TRANSLUCENT_PASS)
         tesselator.end()
+        for (mode in HitboxRenderTypes.BLEND_MODES) {
+            if (!drawsBlend(mode)) continue
+            HitboxBlend.apply(mode)
+            GL11.glPushAttrib(GL11.GL_FOG_BIT)
+            HitboxBlend.fog(mode)
+            buffer.begin(GL11.GL_QUADS, DefaultVertexFormat.POSITION_COLOR)
+            drawLevel(buffer, blendPass(mode))
+            tesselator.end()
+            GL11.glPopAttrib()
+        }
+        HitboxBlend.apply(HitboxConfig.BLEND_NORMAL)
         GlStateManager.disableBlend()
         GlStateManager.enableAlphaTest()
         GlStateManager.enableCull()

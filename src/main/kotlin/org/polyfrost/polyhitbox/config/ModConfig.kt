@@ -11,6 +11,7 @@ import org.polyfrost.oneconfig.api.config.v1.Visualizer
 import org.polyfrost.oneconfig.api.platform.v1.Platform
 import org.polyfrost.oneconfig.api.ui.v1.keybind.KeybindHelper
 import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
+import org.polyfrost.polyhitbox.render.HitboxPreview
 import java.util.function.Consumer
 import java.util.function.Predicate
 import java.util.function.Supplier
@@ -122,6 +123,8 @@ object ModConfig : Config(
         for (category in HitboxCategory.entries) {
             addCategory(tree, category)
         }
+        tree.addMetadata("preview", HitboxPreview)
+        tree.addMetadata("previewHeight", 240)
         return tree
     }
 
@@ -225,19 +228,43 @@ object ModConfig : Config(
             null
         }
         val lineStyle = dropdown(
-            "${key}_lineMode", "Line Style", "",
+            "${key}_lineMode", "Line Style", "Corners Only leaves out the middle of each outline edge.",
             { cfg().lineMode }, { cfg().lineMode = it },
-            arrayOf("Normal", "Dashed"), tab, sub,
+            arrayOf("Normal", "Dashed", "Corners Only"), tab, sub,
         )
         val dashFactor = sliderInt(
             "${key}_dashFactor", "Dash Length", "How long each dash is.",
             { cfg().dashFactor }, { cfg().dashFactor = it }, 1f, 20f, 1f, tab, sub,
+        )
+        val blendMode = dropdown(
+            "${key}_blendMode", "Blend Mode",
+            "How the hitbox mixes with what's behind it. Additive brightens, Multiply darkens, " +
+                "Screen lightens softly, Invert flips the colors so it shows up on any background, Subtract takes " +
+                "its color away, and Darken and Lighten keep the darker or lighter of the two.",
+            { cfg().blendMode }, { cfg().blendMode = it },
+            arrayOf("Normal", "Additive", "Multiply", "Screen", "Invert", "Subtract", "Darken", "Lighten"), tab, sub,
         )
         val drawOverEntity = switch(
             "${key}_drawOverEntity", "Draw Over Entity",
             "Draw the hitbox on top of the entity it belongs to instead of letting the entity cover it. " +
                 "Blocks and other entities in the way still cover it.",
             { cfg().drawOverEntity }, { cfg().drawOverEntity = it }, tab, sub,
+        )
+        val flat = switch(
+            "${key}_flat", "Screen-Space (2D)",
+            "Draw the hitbox as a flat shape on your screen instead of a 3D box. The view ray stays 3D.",
+            { cfg().flat }, { cfg().flat = it }, tab, sub,
+        )
+        val flatShape = dropdown(
+            "${key}_flatShape", "2D Shape",
+            "Exact follows the edge of the 3D box. Surrounding Square leaves some room around the hitbox, and Fitted Square fits it tightly.",
+            { cfg().flatShape }, { cfg().flatShape = it },
+            arrayOf("Exact", "Surrounding Square", "Fitted Square"), tab, sub,
+        )
+        val flatKeepOnScreen = switch(
+            "${key}_flatKeepOnScreen", "Keep on Screen",
+            "Stop the shape at the edge of the screen when part of the hitbox is outside it.",
+            { cfg().flatKeepOnScreen }, { cfg().flatKeepOnScreen = it }, tab, sub,
         )
         val hoverColor = switch(
             "${key}_hoverColor", "Different Color on Hover",
@@ -318,7 +345,8 @@ object ModConfig : Config(
         val visuals = listOf(
             lineStyle, dashFactor, hoverColor, iframeColor,
             showOutline, showEyeHeight, showViewRay, showSide,
-            drawOverEntity,
+            flat, flatShape, flatKeepOnScreen,
+            blendMode, drawOverEntity,
         )
         visuals.forEach { tree.put(it) }
         showGroundedProp?.let { tree.put(it) }
@@ -338,6 +366,9 @@ object ModConfig : Config(
         }
         dashFactor.addDisplayCondition(Supplier { shown(cfg().lineMode == HitboxConfig.DASHED) })
         lineStyle.addCallback(Predicate<Int> { dashFactor.revaluateDisplay(); false })
+        val flatOptions = listOf(flatShape, flatKeepOnScreen)
+        flatOptions.forEach { it.addDisplayCondition(Supplier { shown(cfg().flat) }) }
+        flat.addCallback(Predicate<Boolean> { flatOptions.forEach { it.revaluateDisplay() }; false })
         //? if = 1.8.9
         //if (category == HitboxCategory.END_CRYSTAL || category == HitboxCategory.WIND_CHARGE) tree.onAllProps { _, p -> p.addDisplayCondition(Supplier { Display.HIDDEN }) }
     }

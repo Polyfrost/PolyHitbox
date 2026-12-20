@@ -4,6 +4,7 @@
   "minVersion": "0.8",
   "package": "org.polyfrost.polyhitbox.mixin",
   "refmap": "mixins.polyhitbox.refmap.json",
+  "plugin": "org.polyfrost.polyhitbox.PolyHitboxMixinPlugin",
   "client": [
     "BlockCacheMixin",
     "FogCaptureMixin",

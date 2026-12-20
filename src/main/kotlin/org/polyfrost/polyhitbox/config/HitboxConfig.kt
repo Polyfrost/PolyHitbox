@@ -7,6 +7,20 @@ class HitboxConfig {
     companion object {
         const val NORMAL = 0
         const val DASHED = 1
+        const val CORNERS = 2
+
+        const val BLEND_NORMAL = 0
+        const val BLEND_ADDITIVE = 1
+        const val BLEND_MULTIPLY = 2
+        const val BLEND_SCREEN = 3
+        const val BLEND_INVERT = 4
+        const val BLEND_SUBTRACT = 5
+        const val BLEND_DARKEN = 6
+        const val BLEND_LIGHTEN = 7
+
+        const val FLAT_EXACT = 0
+        const val FLAT_SURROUNDING = 1
+        const val FLAT_FITTED = 2
 
         // Vanilla line width in framebuffer pixels which is what one thickness unit draws
         const val VANILLA_WIDTH = 2.5f
@@ -22,7 +36,15 @@ class HitboxConfig {
     var lineMode = NORMAL
     var dashFactor = 10
 
+    val innerLineMode get() = if (lineMode == CORNERS) NORMAL else lineMode
+
     var drawOverEntity = false
+
+    var blendMode = BLEND_NORMAL
+
+    var flat = false
+    var flatShape = FLAT_EXACT
+    var flatKeepOnScreen = false
 
     var hoverColor = false
 
@@ -69,6 +91,10 @@ class HitboxConfig {
         lineMode = other.lineMode
         dashFactor = other.dashFactor
         drawOverEntity = other.drawOverEntity
+        blendMode = other.blendMode
+        flat = other.flat
+        flatShape = other.flatShape
+        flatKeepOnScreen = other.flatKeepOnScreen
         hoverColor = other.hoverColor
         iframeColor = other.iframeColor
         showSide = other.showSide

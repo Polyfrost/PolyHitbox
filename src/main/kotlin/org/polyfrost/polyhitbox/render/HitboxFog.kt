@@ -4,6 +4,7 @@ package org.polyfrost.polyhitbox.render
 /*import com.mojang.blaze3d.shaders.FogShape
 import com.mojang.blaze3d.systems.RenderSystem
 *///?}
+import org.polyfrost.polyhitbox.config.HitboxConfig
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -164,13 +165,15 @@ object HitboxFog {
         return false
     }
 
-    fun apply(a: Double, b: Double, argb: Int): Int {
+    fun apply(a: Double, b: Double, argb: Int, blend: Int = HitboxConfig.BLEND_NORMAL): Int {
         val amount = value(a, b) * alpha
         if (amount <= 0f) return argb
         val opacity = argb ushr 24 and 0xFF
-        val r = mix(argb ushr 16 and 0xFF, red, amount)
-        val g = mix(argb ushr 8 and 0xFF, green, amount)
-        val bl = mix(argb and 0xFF, blue, amount)
+        val normal = blend == HitboxConfig.BLEND_NORMAL
+        val neutral = HitboxBlend.fogNeutral(blend)
+        val r = mix(argb ushr 16 and 0xFF, if (normal) red else neutral, amount)
+        val g = mix(argb ushr 8 and 0xFF, if (normal) green else neutral, amount)
+        val bl = mix(argb and 0xFF, if (normal) blue else neutral, amount)
         return (opacity shl 24) or (r shl 16) or (g shl 8) or bl
     }
 

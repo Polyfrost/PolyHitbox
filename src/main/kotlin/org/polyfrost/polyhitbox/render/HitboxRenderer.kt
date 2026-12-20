@@ -273,12 +273,15 @@ object HitboxRenderer {
     }
 
     internal fun setRight(x: Double, y: Double, z: Double) {
-        rightX = x
-        rightY = y
-        rightZ = z
-        downX = fwdY * z - fwdZ * y
-        downY = fwdZ * x - fwdX * z
-        downZ = fwdX * y - fwdY * x
+        // Nausea shears the projection, so its right axis can lean into forward
+        val along = x * fwdX + y * fwdY + z * fwdZ
+        val length = sqrt(x * x + y * y + z * z - along * along)
+        rightX = (x - along * fwdX) / length
+        rightY = (y - along * fwdY) / length
+        rightZ = (z - along * fwdZ) / length
+        downX = fwdY * rightZ - fwdZ * rightY
+        downY = fwdZ * rightX - fwdX * rightZ
+        downZ = fwdX * rightY - fwdY * rightX
     }
 
     //? if >=1.21.4 {
@@ -685,7 +688,7 @@ object HitboxRenderer {
         if (closest.isNaN()) return false
         val config = d.config
         val middle = ((d.minX + d.maxX) * fwdX + (d.minY + d.maxY) * fwdY + (d.minZ + d.maxZ) * fwdZ) * 0.5
-        flatDepth = max(if (config.drawOverEntity) closest else middle, FLAT_NEAR)
+        flatDepth = max(if (d.clamps) closest else middle, FLAT_NEAR)
         flatFloor = d.minY
         val pixel = 2.0 * ribbonScale / HitboxConfig.VANILLA_WIDTH
         if (!flat.build(config.flatShape, pixel * 0.5, screenEdge(0), screenEdge(1))) return false
@@ -725,12 +728,14 @@ object HitboxRenderer {
             linePieces(config.lineMode, length, flatDash(config, length)) { start, end ->
                 val from = if (start == 0.0) startLean else 0.0
                 val to = if (end > length - LINE_END) endLean else 0.0
+                // The inner edge stops where its two corners meet, so a short piece never folds over itself
+                val inner = min(1.0, (end - start) / (from - to))
                 flatQuad(
                     vc,
                     x[i] + ux * (start - from) + uy * half, y[i] + uy * (start - from) - ux * half,
                     x[i] + ux * (end - to) + uy * half, y[i] + uy * (end - to) - ux * half,
-                    x[i] + ux * (end + to) - uy * half, y[i] + uy * (end + to) + ux * half,
-                    x[i] + ux * (start + from) - uy * half, y[i] + uy * (start + from) + ux * half,
+                    x[i] + ux * (end + to * inner) - uy * half, y[i] + uy * (end + to * inner) + ux * half,
+                    x[i] + ux * (start + from * inner) - uy * half, y[i] + uy * (start + from * inner) + ux * half,
                     argb,
                 )
             }
@@ -758,8 +763,9 @@ object HitboxRenderer {
     private val quadX = DoubleArray(4)
     private val quadY = DoubleArray(4)
     private val quadAbove = DoubleArray(4)
-    private val cutX = DoubleArray(5)
-    private val cutY = DoubleArray(5)
+    // Six fits a cut through all four sides, which rounding can cause on a nearly flat quad
+    private val cutX = DoubleArray(6)
+    private val cutY = DoubleArray(6)
 
     private fun flatQuad(
         vc: VertexConsumer,
@@ -1214,8 +1220,8 @@ object HitboxRenderer {
         if (!uniformKnown || argb != uniformArgb) {
             uniformKnown = true
             uniformArgb = argb
-            uniformColor = HitboxFog.apply(fogLoA, fogLoB, argb)
-            uniformHit = withinOneStep(uniformColor, HitboxFog.apply(fogHiA, fogHiB, argb))
+            uniformColor = HitboxFog.apply(fogLoA, fogLoB, argb, blendMode)
+            uniformHit = withinOneStep(uniformColor, HitboxFog.apply(fogHiA, fogHiB, argb, blendMode))
         }
         return uniformHit
     }
@@ -1277,7 +1283,7 @@ object HitboxRenderer {
 
     private fun vertex(vc: VertexConsumer, poly: FogPoly, i: Int, argb: Int, slot: Int) {
         // Fog uses the true position to make sure drawing over the entity doesn't bypass fog
-        val color = HitboxFog.apply(poly.a[i], poly.b[i], argb)
+        val color = HitboxFog.apply(poly.a[i], poly.b[i], argb, blendMode)
         emit(vc, poly.x[i], poly.y[i], poly.z[i], color, slot)
     }
 

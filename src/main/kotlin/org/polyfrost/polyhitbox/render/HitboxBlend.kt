@@ -33,6 +33,7 @@ import com.mojang.blaze3d.pipeline.BlendFunction
 import com.mojang.blaze3d.pipeline.RenderPipeline
 *///?} elif >1.8.9 {
 /*import com.mojang.blaze3d.systems.RenderSystem
+import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.renderer.RenderType
 import org.lwjgl.opengl.GL11
 import org.lwjgl.opengl.GL14
@@ -61,6 +62,9 @@ internal object HitboxBlend {
         HitboxConfig.BLEND_SCREEN, HitboxConfig.BLEND_INVERT, HitboxConfig.BLEND_LIGHTEN -> 0
         else -> null
     }
+
+    // Fog has to fade a blended hitbox to the color that leaves the world behind it unchanged
+    fun fogNeutral(mode: Int): Float = (neutral(mode) ?: 0) / 255f
 
     private fun fade(channel: Int, neutral: Int, opacity: Int): Int = (channel * opacity + neutral * (255 - opacity) + 127) / 255
 
@@ -99,15 +103,15 @@ internal object HitboxBlend {
 
     //? if <1.21.11 {
     /*fun apply(mode: Int) {
-        GL20.glBlendEquationSeparate(
-            when (mode) {
-                HitboxConfig.BLEND_SUBTRACT -> GL14.GL_FUNC_REVERSE_SUBTRACT
-                HitboxConfig.BLEND_DARKEN -> GL14.GL_MIN
-                HitboxConfig.BLEND_LIGHTEN -> GL14.GL_MAX
-                else -> GL14.GL_FUNC_ADD
-            },
-            GL14.GL_FUNC_ADD,
-        )
+        val equation = when (mode) {
+            HitboxConfig.BLEND_SUBTRACT -> GL14.GL_FUNC_REVERSE_SUBTRACT
+            HitboxConfig.BLEND_DARKEN -> GL14.GL_MIN
+            HitboxConfig.BLEND_LIGHTEN -> GL14.GL_MAX
+            else -> GL14.GL_FUNC_ADD
+        }
+        //? if >1.8.9
+        if (vulkan) RenderSystem.blendEquation(equation) else
+        GL20.glBlendEquationSeparate(equation, GL14.GL_FUNC_ADD)
         val (src, dst, srcAlpha, dstAlpha) = when (mode) {
             HitboxConfig.BLEND_ADDITIVE -> intArrayOf(GL11.GL_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA)
             HitboxConfig.BLEND_MULTIPLY -> intArrayOf(GL11.GL_ZERO, GL11.GL_SRC_COLOR, GL11.GL_ZERO, GL11.GL_ONE)
@@ -128,14 +132,17 @@ internal object HitboxBlend {
     /*private val fogColor = BufferUtils.createFloatBuffer(4)
 
     fun fog(mode: Int) {
-        val neutral = (neutral(mode) ?: return) / 255f
+        val neutral = fogNeutral(mode)
         for (i in 0 until 4) fogColor.put(i, neutral)
         GL11.glFog(GL11.GL_FOG_COLOR, fogColor)
     }
     *///?}
 
     //? if >1.8.9 && <1.21.11 {
-    /*fun renderType(name: String, base: RenderType, mode: Int): RenderType = object : RenderType(
+    /*// VulkanMod has no OpenGL context, so a raw GL call crashes
+    private val vulkan = FabricLoader.getInstance().isModLoaded("vulkanmod")
+
+    fun renderType(name: String, base: RenderType, mode: Int): RenderType = object : RenderType(
         "polyhitbox_$name", base.format(), base.mode(), base.bufferSize(), false, false,
         { base.setupRenderState(); apply(mode) }, { apply(HitboxConfig.BLEND_NORMAL); base.clearRenderState() },
     ) {}

@@ -1,3 +1,6 @@
+## 1.5.1
+- Line thickness sliders now go down to 1 pixel
+
 ## 1.5.0
 - Added Blend Modes
 - Added Screen-Space hitbox rendering
@@ -6,7 +9,6 @@
 - Added a live preview
 - Added support for Minecraft 26.4.1
 - Updated to OneConfig 1.12.1
-- Line thickness sliders now go down to 1 pixel
 
 ## 1.4.8
 - Improved hitbox rendering performance

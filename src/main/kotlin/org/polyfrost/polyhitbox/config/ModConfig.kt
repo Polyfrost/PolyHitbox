@@ -22,7 +22,7 @@ object ModConfig : Config(
     "PolyHitbox",
     Config.Category.COMBAT,
 ) {
-    // One framebuffer pixel, the width of vanilla 1.8.9's GL lines
+    // One framebuffer pixel; narrower lines can miss every pixel and drop out
     private const val THICKNESS_MIN = 1f / HitboxConfig.VANILLA_WIDTH
     private const val THICKNESS_MAX = 3f
     private const val THICKNESS_STEP = 0.05f

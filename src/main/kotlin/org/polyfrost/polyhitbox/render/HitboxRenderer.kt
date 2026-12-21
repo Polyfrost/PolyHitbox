@@ -1057,6 +1057,7 @@ object HitboxRenderer {
         val pos = scanPos.set(x, y, z)
         val state = level.getBlockState(pos)
         if (state.isAir) return setBounds(out, Double.NaN, 0.0, 0.0, 0.0, 0.0, 0.0)
+        // Block entity models can reach a block above or below their own (banners, hanging signs)
         if (state.hasBlockEntity()) return setBounds(out, 0.0, -1.0, 0.0, 1.0, 2.0, 1.0)
         if (!state.canOcclude() && state.getCollisionShape(level, pos).isEmpty) return setBounds(out, Double.NaN, 0.0, 0.0, 0.0, 0.0, 0.0)
         val shape = if (state.canOcclude() && state.fluidState.isEmpty) state.getShape(level, pos) else null
@@ -1070,9 +1071,12 @@ object HitboxRenderer {
     //?} else {
     /*private fun blockBounds(level: Level, x: Int, y: Int, z: Int, out: DoubleArray) {
         val pos = BlockPos(x, y, z)
+        val state = level.getBlockState(pos)
+        val block = state.block
         when {
             level.isAir(pos) -> setBounds(out, Double.NaN, 0.0, 0.0, 0.0, 0.0, 0.0)
             level.getBlockEntity(pos) != null -> setBounds(out, 0.0, -1.0, 0.0, 1.0, 2.0, 1.0)
+            !block.isOpaque && block.getCollisionShape(level, pos, state) == null -> setBounds(out, Double.NaN, 0.0, 0.0, 0.0, 0.0, 0.0)
             else -> setBounds(out, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0)
         }
     }

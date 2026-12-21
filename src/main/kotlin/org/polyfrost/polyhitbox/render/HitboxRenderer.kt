@@ -88,6 +88,8 @@ object HitboxRenderer {
 
     private const val NEAR_PLANE = 0.05
 
+    private const val PULL_NEAR = NEAR_PLANE * 1.02
+
     // Past this many blocks "Thin Lines with Distance" stops growing lines with depth
     private const val THIN_FROM = 4.0
 
@@ -981,12 +983,12 @@ object HitboxRenderer {
         val boxFar = far + margin
         val boxNear = centerDepth - extent - margin
         val modelNear = boxNear - MODEL_MARGIN * (abs(fwdX) + abs(fwdY) + abs(fwdZ))
-        val target = max(modelNear, NEAR_PLANE)
+        val target = max(modelNear, PULL_NEAR)
         if (boxFar <= target) return false
         clampInvTarget = 1.0 / target
         clampInvFar = 1.0 / boxFar
         val span = 1.0 / max(boxNear, NEAR_PLANE) - clampInvFar
-        clampSquash = if (span > 0.0) min(1.0, (1.0 / NEAR_PLANE - clampInvTarget) / span) else 1.0
+        clampSquash = if (span > 0.0) min(1.0, (1.0 / PULL_NEAR - clampInvTarget) / span) else 1.0
         return !pullCrossesBlock(minX, minY, minZ, maxX, maxY, maxZ, target / boxFar)
     }
 
@@ -1099,7 +1101,7 @@ object HitboxRenderer {
 
     private fun depthScale(x: Double, y: Double, z: Double): Double {
         val depth = x * fwdX + y * fwdY + z * fwdZ
-        if (depth <= NEAR_PLANE) return 1.0
+        if (depth < NEAR_PLANE) return 1.0
         return 1.0 / ((clampInvTarget + (1.0 / depth - clampInvFar) * clampSquash) * depth)
     }
 

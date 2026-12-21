@@ -50,6 +50,11 @@ class PullSweepTest {
     }
 
     @Test
+    fun `block the entity stands in is not in the way`() {
+        assertFalse(hits(-0.5, -2.0, 9.6, 0.5, -1.0, 10.6))
+    }
+
+    @Test
     fun `block off to the side is not in the way`() {
         assertFalse(hits(2.0, -1.6, 9.0, 3.0, -0.6, 10.0))
     }

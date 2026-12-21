@@ -1055,7 +1055,8 @@ object HitboxRenderer {
         val pos = scanPos.set(x, y, z)
         val state = level.getBlockState(pos)
         if (state.isAir) return setBounds(out, Double.NaN, 0.0, 0.0, 0.0, 0.0, 0.0)
-        if (state.hasBlockEntity()) return setBounds(out, -1.0, -1.0, -1.0, 2.0, 2.0, 2.0)
+        if (state.hasBlockEntity()) return setBounds(out, 0.0, -1.0, 0.0, 1.0, 2.0, 1.0)
+        if (!state.canOcclude() && state.getCollisionShape(level, pos).isEmpty) return setBounds(out, Double.NaN, 0.0, 0.0, 0.0, 0.0, 0.0)
         val shape = if (state.canOcclude() && state.fluidState.isEmpty) state.getShape(level, pos) else null
         if (shape == null || shape.isEmpty) return setBounds(out, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0)
         setBounds(
@@ -1069,7 +1070,7 @@ object HitboxRenderer {
         val pos = BlockPos(x, y, z)
         when {
             level.isAir(pos) -> setBounds(out, Double.NaN, 0.0, 0.0, 0.0, 0.0, 0.0)
-            level.getBlockEntity(pos) != null -> setBounds(out, -1.0, -1.0, -1.0, 2.0, 2.0, 2.0)
+            level.getBlockEntity(pos) != null -> setBounds(out, 0.0, -1.0, 0.0, 1.0, 2.0, 1.0)
             else -> setBounds(out, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0)
         }
     }
@@ -1492,6 +1493,10 @@ object HitboxRenderer {
 internal fun sweepHitsBlock(
     blockMin: DoubleArray, blockMax: DoubleArray, boxMin: DoubleArray, boxMax: DoubleArray, minScale: Double,
 ): Boolean {
+    if (blockMin[0] < boxMax[0] && blockMax[0] > boxMin[0] &&
+        blockMin[1] < boxMax[1] && blockMax[1] > boxMin[1] &&
+        blockMin[2] < boxMax[2] && blockMax[2] > boxMin[2]
+    ) return false
     var lo = 1.0
     var hi = 1.0 / minScale
     for (i in 0..2) {

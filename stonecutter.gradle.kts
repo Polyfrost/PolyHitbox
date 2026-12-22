@@ -20,10 +20,6 @@ stonecutter parameters {
                 "import com.mojang.blaze3d.vertex.BufferBuilder as VertexConsumer",
             )
             replace(
-                "net.minecraft.util.Mth",
-                "org.polyfrost.polyhitbox.legacy.Mth",
-            )
-            replace(
                 "net.minecraft.world.entity.projectile.Fireball",
                 "org.polyfrost.polyhitbox.legacy.Fireball",
             )

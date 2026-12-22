@@ -15,7 +15,6 @@ import net.minecraft.client.renderer.culling.Frustum
 //? if >=26.2
 import net.minecraft.client.renderer.state.level.CameraRenderState
 import net.minecraft.core.BlockPos
-import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
@@ -449,9 +448,9 @@ object HitboxRenderer {
         if (config.showViewRay) d.viewRayArgb = d.color(tint(entity, HitboxElement.VIEW_RAY, hover, iframe, pick(iframe, hover, config.viewRayIframeArgb, config.viewRayHoverArgb, config.viewRayArgb)))
 
         val delta = partialTicks.toDouble()
-        val px = Mth.lerp(delta, entity.xo, entity.x)
-        val py = Mth.lerp(delta, entity.yo, entity.y)
-        val pz = Mth.lerp(delta, entity.zo, entity.z)
+        val px = lerp(delta, entity.xo, entity.x)
+        val py = lerp(delta, entity.yo, entity.y)
+        val pz = lerp(delta, entity.zo, entity.z)
         //? if >1.8.9 {
         val bb = entity.boundingBox
         //?} else {
@@ -567,9 +566,9 @@ object HitboxRenderer {
     private fun culled(entity: Entity, config: HitboxConfig): Boolean {
         val delta = partialTicks.toDouble()
         val bb = entity.boundingBox.move(
-            Mth.lerp(delta, entity.xo, entity.x) - entity.x,
-            Mth.lerp(delta, entity.yo, entity.y) - entity.y,
-            Mth.lerp(delta, entity.zo, entity.z) - entity.z,
+            lerp(delta, entity.xo, entity.x) - entity.x,
+            lerp(delta, entity.yo, entity.y) - entity.y,
+            lerp(delta, entity.zo, entity.z) - entity.z,
         )
         if (bb.hasNaN()) return true
         val ex = (bb.minX + bb.maxX) * 0.5 - camX
@@ -585,6 +584,8 @@ object HitboxRenderer {
         val frustum = cullFrustum
         return frustum != null && !frustum.isVisible(bb.inflate(reach))
     }
+
+    private fun lerp(delta: Double, start: Double, end: Double): Double = start + delta * (end - start)
 
     private fun inIframes(entity: Entity): Boolean = entity is LivingEntity && entity.hurtTime > 0
 

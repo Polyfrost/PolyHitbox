@@ -18,6 +18,8 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 //? if <1.21.10
 //import net.minecraft.world.entity.Entity;
+//? if = 1.21.11
+//import org.jspecify.annotations.Nullable;
 import org.polyfrost.polyhitbox.render.HitboxRenderer;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -75,7 +77,7 @@ public class HitboxRenderMixin {
 /*@Mixin(LevelRenderer.class)
 public class HitboxRenderMixin {
     // the main pass lambda that renders gizmos doesn't capture the frustum
-    @Unique private Frustum polyhitbox$frustum;
+    @Unique @Nullable private Frustum polyhitbox$frustum;
 
     @Inject(method = "addMainPass", at = @At("HEAD"))
     private void polyhitbox$captureFrustum(CallbackInfo ci, @Local(argsOnly = true) Frustum frustum) {

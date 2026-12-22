@@ -19,6 +19,8 @@ public class GlCommandEncoderMixin {
     @Unique
     private static int polyhitbox$equation = GL14.GL_FUNC_ADD;
 
+    // vanilla compares pipelines by identity here too
+    @SuppressWarnings("ReferenceEquality")
     @Inject(method = "applyPipelineState", at = @At("HEAD"))
     private void polyhitbox$applyBlendOp(RenderPipeline pipeline, CallbackInfo ci) {
         if (pipeline == lastPipeline) return;

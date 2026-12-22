@@ -1,11 +1,7 @@
 package org.polyfrost.polyhitbox.mixin;
 
-//? if = 1.8.9 {
-/*import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
-*///?} else {
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-//?}
+//? if = 1.8.9
+//import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 //? if >1.8.9
 import net.minecraft.client.KeyboardHandler;
 //? if >=1.21.11 || = 1.8.9
@@ -18,8 +14,11 @@ import net.minecraft.client.input.KeyEvent;
 //import org.lwjgl.glfw.GLFW;
 import org.polyfrost.polyhitbox.config.ModConfig;
 import org.spongepowered.asm.mixin.Mixin;
-//? if = 1.8.9
-//import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.At;
+//? if >1.8.9 {
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+//?}
 
 // The vanilla hitbox state is left exactly as the player set it while PolyHitbox is enabled
 // so the vanilla bind must not flip it either, and PolyHitbox brings its own toggle instead
@@ -28,19 +27,17 @@ import org.spongepowered.asm.mixin.Mixin;
 //? if >=1.21.11 {
 @Mixin(KeyboardHandler.class)
 public class VanillaHitboxKeyMixin {
-    @WrapMethod(method = "handleDebugKeys(Lnet/minecraft/client/input/KeyEvent;)Z")
-    private boolean polyhitbox$suppressVanillaToggle(KeyEvent event, Operation<Boolean> original) {
-        if (ModConfig.INSTANCE.getEnabled() && Minecraft.getInstance().options.keyDebugShowHitboxes.matches(event)) return true;
-        return original.call(event);
+    @Inject(method = "handleDebugKeys(Lnet/minecraft/client/input/KeyEvent;)Z", at = @At("HEAD"), cancellable = true)
+    private void polyhitbox$suppressVanillaToggle(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
+        if (ModConfig.INSTANCE.getEnabled() && Minecraft.getInstance().options.keyDebugShowHitboxes.matches(event)) cir.setReturnValue(true);
     }
 }
 //?} elif >1.8.9 {
 /*@Mixin(KeyboardHandler.class)
 public class VanillaHitboxKeyMixin {
-    @WrapMethod(method = "handleDebugKeys(I)Z")
-    private boolean polyhitbox$suppressVanillaToggle(int key, Operation<Boolean> original) {
-        if (ModConfig.INSTANCE.getEnabled() && key == GLFW.GLFW_KEY_B) return true;
-        return original.call(key);
+    @Inject(method = "handleDebugKeys(I)Z", at = @At("HEAD"), cancellable = true)
+    private void polyhitbox$suppressVanillaToggle(int key, CallbackInfoReturnable<Boolean> cir) {
+        if (ModConfig.INSTANCE.getEnabled() && key == GLFW.GLFW_KEY_B) cir.setReturnValue(true);
     }
 }*/
 //?} else {

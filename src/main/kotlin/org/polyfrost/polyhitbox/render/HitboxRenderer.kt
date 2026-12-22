@@ -659,9 +659,9 @@ object HitboxRenderer {
 
     private fun drawViewRay(vc: VertexConsumer, d: Drawn, pass: Int) {
         val config = d.config
+        clamping = false
+        blockerCount = 0
         if (config.showViewRay && passOf(d.viewRayArgb, config.blendMode) == pass) {
-            clamping = false
-            blockerCount = 0
             viewRay(vc, config, d.rayStartX, d.eyeY, d.rayStartZ, d.rayEndX, d.rayEndY, d.rayEndZ, d.viewRayArgb, config.viewRayThickness)
         }
         lineLayering = false
@@ -821,8 +821,8 @@ object HitboxRenderer {
         setCorner(1, x2, y2, 0.0)
         setCorner(2, x3, y3, 0.0)
         setCorner(3, x4, y4, 0.0)
-        splitQuad((if (lineLayering) BLOCKED_PIECE else BLOCKED_CELL) / flatMiddle, if (lineLayering) MAX_BLOCKED_PIECES else MAX_BLOCKED_CELLS) {
-            clamping = !flatCellBlocked()
+        splitQuad((if (lineLayering) BLOCKED_PIECE else BLOCKED_CELL) / flatMiddle, if (lineLayering) MAX_BLOCKED_PIECES else MAX_BLOCKED_CELLS, ::flatCellBlocked) { blocked ->
+            clamping = !blocked
             flatDepth = if (clamping) flatPulled else flatMiddle
             flatCut(vc, cell[0], cell[1], cell[3], cell[4], cell[6], cell[7], cell[9], cell[10], argb)
         }
@@ -963,7 +963,8 @@ object HitboxRenderer {
         ax: Double, ay: Double, az: Double, bx: Double, by: Double, bz: Double,
         argb: Int, thickness: Float,
     ) {
-        if (mode == HitboxConfig.NORMAL && blockerCount == 0) {
+        val split = blockerCount > 0 && lineBlocked(ax, ay, az, bx, by, bz)
+        if (mode == HitboxConfig.NORMAL && !split) {
             ribbon(vc, ax, ay, az, bx, by, bz, thickness, argb)
             return
         }
@@ -977,7 +978,7 @@ object HitboxRenderer {
         val uy = dy / total
         val uz = dz / total
         linePieces(mode, total, dashLength) { start, end ->
-            val pieces = if (blockerCount == 0) 1 else ceil((end - start) / BLOCKED_PIECE).toInt().coerceIn(1, MAX_BLOCKED_PIECES)
+            val pieces = if (!split) 1 else ceil((end - start) / BLOCKED_PIECE).toInt().coerceIn(1, MAX_BLOCKED_PIECES)
             for (i in 0 until pieces) {
                 val from = start + (end - start) * i / pieces
                 val to = start + (end - start) * (i + 1) / pieces
@@ -1083,10 +1084,10 @@ object HitboxRenderer {
             if (!flatten(d)) return false
             flatDepth = flatMiddle
             addFlatBounds()
-        } else {
-            addBounds(minX, minY, minZ)
-            addBounds(maxX, maxY, maxZ)
+            return findBlockers(d, min(1.0, depthScaleAt(flatPulled) * flatPulled / flatMiddle))
         }
+        addBounds(minX, minY, minZ)
+        addBounds(maxX, maxY, maxZ)
         return findBlockers(d, target / boxFar)
     }
 
@@ -1172,7 +1173,12 @@ object HitboxRenderer {
     private fun cachedBoxes(level: Level, x: Int, y: Int, z: Int): DoubleArray {
         if (!BlockBoundsCache.packable(x, y, z)) return blockBoxes(level, x, y, z)
         val key = BlockBoundsCache.pack(x, y, z)
-        return blockCache.get(key) ?: blockBoxes(level, x, y, z).also { blockCache.put(key, it) }
+        blockCache.get(key)?.let { return it }
+        val boxes = blockBoxes(level, x, y, z)
+        //? if >1.8.9
+        if (level.getBlockState(scanPos).block is ShulkerBoxBlock) return boxes
+        blockCache.put(key, boxes)
+        return boxes
     }
 
     //? if >1.8.9 {
@@ -1186,7 +1192,7 @@ object HitboxRenderer {
     internal fun blockBoxes(level: BlockGetter, pos: BlockPos, state: BlockState): DoubleArray {
         if (state.isAir) return noBoxes
         if (state.block is AbstractBannerBlock) return bannerBox
-        if (state.block is ShulkerBoxBlock || state.block is MovingPistonBlock) return movingBox
+        if (state.block is MovingPistonBlock) return movingBox
         if (state.block === Blocks.LAVA || state.block === Blocks.POWDER_SNOW || state.block === Blocks.COBWEB || state.block is SignBlock) return fullBox
         if (!state.hasBlockEntity() && !state.canOcclude() && state.getCollisionShape(level, pos).isEmpty) return noBoxes
         val shape = state.getShape(level, pos)
@@ -1224,8 +1230,9 @@ object HitboxRenderer {
         blockMax[2] = z + boxes[i + 5] - camZ - CONTACT
     }
 
-    private fun depthScale(x: Double, y: Double, z: Double): Double {
-        val depth = x * fwdX + y * fwdY + z * fwdZ
+    private fun depthScale(x: Double, y: Double, z: Double): Double = depthScaleAt(x * fwdX + y * fwdY + z * fwdZ)
+
+    private fun depthScaleAt(depth: Double): Double {
         if (depth < NEAR_PLANE) return 1.0
         return 1.0 / ((clampInvTarget + (1.0 / depth - clampInvFar) * clampSquash) * depth)
     }
@@ -1260,17 +1267,21 @@ object HitboxRenderer {
         setCorner(1, x2, y2, z2)
         setCorner(2, x3, y3, z3)
         setCorner(3, x4, y4, z4)
-        splitQuad(BLOCKED_CELL, MAX_BLOCKED_CELLS) {
-            clearBounds()
-            var minScale = 1.0
-            for (i in 0 until 12 step 3) {
-                addBounds(cell[i], cell[i + 1], cell[i + 2])
-                minScale = min(minScale, depthScale(cell[i], cell[i + 1], cell[i + 2]))
-            }
-            clamping = !pathBlocked(minScale)
+        splitQuad(BLOCKED_CELL, MAX_BLOCKED_CELLS, ::sideCellBlocked) { blocked ->
+            clamping = !blocked
             quad(vc, cell[0], cell[1], cell[2], cell[3], cell[4], cell[5], cell[6], cell[7], cell[8], cell[9], cell[10], cell[11], argb)
         }
         clamping = true
+    }
+
+    private fun sideCellBlocked(): Boolean {
+        clearBounds()
+        var minScale = 1.0
+        for (i in 0 until 12 step 3) {
+            addBounds(cell[i], cell[i + 1], cell[i + 2])
+            minScale = min(minScale, depthScale(cell[i], cell[i + 1], cell[i + 2]))
+        }
+        return pathBlocked(minScale)
     }
 
     private val corners = DoubleArray(12)
@@ -1289,7 +1300,12 @@ object HitboxRenderer {
         return sqrt(x * x + y * y + z * z)
     }
 
-    private inline fun splitQuad(size: Double, most: Int, draw: () -> Unit) {
+    private inline fun splitQuad(size: Double, most: Int, blocked: () -> Boolean, draw: (Boolean) -> Unit) {
+        corners.copyInto(cell)
+        if (!blocked()) {
+            draw(false)
+            return
+        }
         val columns = ceil(max(cornerGap(0, 1), cornerGap(3, 2)) / size).toInt().coerceIn(1, most)
         val rows = ceil(max(cornerGap(0, 3), cornerGap(1, 2)) / size).toInt().coerceIn(1, most)
         for (column in 0 until columns) for (row in 0 until rows) {
@@ -1301,7 +1317,7 @@ object HitboxRenderer {
             setCell(1, right, top)
             setCell(2, right, bottom)
             setCell(3, left, bottom)
-            draw()
+            draw(blocked())
         }
     }
 

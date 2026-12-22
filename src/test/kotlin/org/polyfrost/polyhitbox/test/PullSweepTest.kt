@@ -94,7 +94,7 @@ class PullSweepTest {
         Bootstrap.bootStrap()
         fun boxes(block: Block) = HitboxRenderer.blockBoxes(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, block.defaultBlockState())
         val full = doubleArrayOf(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)
-        for (block in listOf(Blocks.STONE, Blocks.GLASS, Blocks.OAK_LEAVES, Blocks.FURNACE, Blocks.LAVA, Blocks.POWDER_SNOW, Blocks.COBWEB, Blocks.OAK_SIGN)) {
+        for (block in listOf(Blocks.STONE, Blocks.GLASS, Blocks.OAK_LEAVES, Blocks.FURNACE, Blocks.LAVA, Blocks.POWDER_SNOW, Blocks.COBWEB, Blocks.OAK_SIGN, Blocks.SHULKER_BOX)) {
             assertArrayEquals(full, boxes(block), "$block")
         }
         for (block in listOf(Blocks.AIR, Blocks.WATER, Blocks.SHORT_GRASS, Blocks.TALL_GRASS, Blocks.POPPY, Blocks.TORCH, Blocks.VINE)) {

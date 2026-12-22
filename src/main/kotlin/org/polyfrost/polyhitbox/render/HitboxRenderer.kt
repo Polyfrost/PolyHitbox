@@ -805,6 +805,7 @@ object HitboxRenderer {
     private val quadX = DoubleArray(4)
     private val quadY = DoubleArray(4)
     private val quadAbove = DoubleArray(4)
+
     // Six fits a cut through all four sides, which rounding can cause on a nearly flat quad
     private val cutX = DoubleArray(6)
     private val cutY = DoubleArray(6)

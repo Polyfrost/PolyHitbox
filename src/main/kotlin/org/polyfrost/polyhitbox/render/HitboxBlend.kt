@@ -71,13 +71,20 @@ internal object HitboxBlend {
     //? if >=1.21.11 {
     fun function(mode: Int): BlendFunction = when (mode) {
         HitboxConfig.BLEND_ADDITIVE -> BlendFunction(SrcFactor.SRC_ALPHA, DstFactor.ONE, SrcFactor.ONE, DstFactor.ONE_MINUS_SRC_ALPHA)
+
         HitboxConfig.BLEND_MULTIPLY -> BlendFunction(SrcFactor.ZERO, DstFactor.SRC_COLOR, SrcFactor.ZERO, DstFactor.ONE)
+
         HitboxConfig.BLEND_SCREEN -> BlendFunction(SrcFactor.ONE, DstFactor.ONE_MINUS_SRC_COLOR, SrcFactor.ONE, DstFactor.ONE_MINUS_SRC_ALPHA)
+
         HitboxConfig.BLEND_INVERT -> BlendFunction(SrcFactor.ONE_MINUS_DST_COLOR, DstFactor.ONE_MINUS_SRC_COLOR, SrcFactor.ZERO, DstFactor.ONE)
+
         //? if >=26.2 {
         HitboxConfig.BLEND_SUBTRACT -> BlendFunction(SrcFactor.SRC_ALPHA, DstFactor.ONE, BlendOp.REVERSE_SUBTRACT, SrcFactor.ZERO, DstFactor.ONE, BlendOp.ADD)
+
         HitboxConfig.BLEND_DARKEN -> BlendFunction(SrcFactor.ONE, DstFactor.ONE, BlendOp.MIN, SrcFactor.ZERO, DstFactor.ONE, BlendOp.ADD)
+
         HitboxConfig.BLEND_LIGHTEN -> BlendFunction(SrcFactor.ONE, DstFactor.ONE, BlendOp.MAX, SrcFactor.ZERO, DstFactor.ONE, BlendOp.ADD)
+
         //?} else {
         /*HitboxConfig.BLEND_SUBTRACT -> BlendFunction(SrcFactor.SRC_ALPHA, DstFactor.ONE, SrcFactor.ZERO, DstFactor.ONE)
         HitboxConfig.BLEND_DARKEN, HitboxConfig.BLEND_LIGHTEN -> BlendFunction(SrcFactor.ONE, DstFactor.ONE, SrcFactor.ZERO, DstFactor.ONE)

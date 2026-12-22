@@ -45,11 +45,11 @@ public class HitboxRenderMixin {
     }
 
     @Inject(
-        method = "executeOit",
-        //? if >=26.4 {
-        at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/pipeline/RenderPipelines;OIT_COMPOSITE:Lcom/mojang/blaze3d/pipeline/RenderPipeline;")
-        //?} else
-        //at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/RenderPipelines;OIT_COMPOSITE:Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;")
+            method = "executeOit",
+            //? if >=26.4 {
+            at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/pipeline/RenderPipelines;OIT_COMPOSITE:Lcom/mojang/blaze3d/pipeline/RenderPipeline;")
+            //?} else
+            //at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/RenderPipelines;OIT_COMPOSITE:Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;")
     )
     private void polyhitbox$drawBlendsBehind(CallbackInfo ci, @Local RenderPass pass) {
         HitboxRenderer.INSTANCE.drawBlendsBehind(pass);

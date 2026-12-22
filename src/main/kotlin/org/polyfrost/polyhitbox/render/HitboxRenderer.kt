@@ -127,6 +127,8 @@ object HitboxRenderer {
 
     private const val BLOCKED_PIECE = 0.125
     private const val MAX_BLOCKED_PIECES = 64
+    private const val BLOCKED_CELL = 0.25
+    private const val MAX_BLOCKED_CELLS = 16
 
     private var camX = 0.0
     private var camY = 0.0
@@ -173,6 +175,7 @@ object HitboxRenderer {
     private var clampSquash = 1.0
     private var blockers = DoubleArray(0)
     private var blockerCount = 0
+    private var lastBlocker = 0
 
     private fun active(): Boolean =
         ModConfig.enabled &&
@@ -479,7 +482,7 @@ object HitboxRenderer {
         }
 
         d.blockerCount = 0
-        d.clamps = config.drawOverEntity && setClamp(config, d) && (!config.flat || d.blockerCount == 0)
+        d.clamps = config.drawOverEntity && setClamp(config, d)
         d.clampInvTarget = clampInvTarget
         d.clampInvFar = clampInvFar
         d.clampSquash = clampSquash
@@ -619,7 +622,7 @@ object HitboxRenderer {
 
     private var blendMode = HitboxConfig.BLEND_NORMAL
 
-    private fun drawEntity(vc: VertexConsumer, d: Drawn, pass: Int) {
+    internal fun drawEntity(vc: VertexConsumer, d: Drawn, pass: Int) {
         val config = d.config
         blendMode = config.blendMode
         clamping = d.clamps
@@ -628,6 +631,7 @@ object HitboxRenderer {
         clampSquash = d.clampSquash
         blockers = d.blockers
         blockerCount = if (d.clamps) d.blockerCount else 0
+        lastBlocker = 0
 
         if (config.flat) {
             drawFlat(vc, d, pass)
@@ -636,10 +640,8 @@ object HitboxRenderer {
         }
         if (config.showSide && passOf(d.sideArgb, config.blendMode) == pass) {
             lineLayering = false
-            clamping = d.clamps && blockerCount == 0
             classifyFog(d.minX, d.minY, d.minZ, d.maxX, d.maxY, d.maxZ, 0f)
             fillBox(vc, d.minX, d.minY, d.minZ, d.maxX, d.maxY, d.maxZ, d.sideArgb, config.blendMode == HitboxConfig.BLEND_INVERT)
-            clamping = d.clamps
         }
         lineLayering = true
         if (config.showOutline && passOf(d.outlineArgb, config.blendMode) == pass) {
@@ -670,6 +672,8 @@ object HitboxRenderer {
     private val cornerDown = DoubleArray(8)
     private val cornerDepth = DoubleArray(8)
     private var flatDepth = 0.0
+    private var flatPulled = 0.0
+    private var flatMiddle = 0.0
     private var flatFloor = 0.0
 
     internal fun drawFlat(vc: VertexConsumer, d: Drawn, pass: Int) {
@@ -723,7 +727,9 @@ object HitboxRenderer {
         if (closest.isNaN()) return false
         val config = d.config
         val middle = ((d.minX + d.maxX) * fwdX + (d.minY + d.maxY) * fwdY + (d.minZ + d.maxZ) * fwdZ) * 0.5
-        flatDepth = max(if (d.clamps) closest else middle, FLAT_NEAR)
+        flatPulled = max(closest, FLAT_NEAR)
+        flatMiddle = max(middle, FLAT_NEAR)
+        flatDepth = if (d.clamps) flatPulled else flatMiddle
         flatFloor = d.minY
         val pixel = 2.0 * ribbonScale / HitboxConfig.VANILLA_WIDTH
         if (!flat.build(config.flatShape, pixel * 0.5, screenEdge(0), screenEdge(1))) return false
@@ -807,6 +813,47 @@ object HitboxRenderer {
         x1: Double, y1: Double, x2: Double, y2: Double, x3: Double, y3: Double, x4: Double, y4: Double,
         argb: Int,
     ) {
+        if (blockerCount == 0) {
+            flatCut(vc, x1, y1, x2, y2, x3, y3, x4, y4, argb)
+            return
+        }
+        setCorner(0, x1, y1, 0.0)
+        setCorner(1, x2, y2, 0.0)
+        setCorner(2, x3, y3, 0.0)
+        setCorner(3, x4, y4, 0.0)
+        splitQuad((if (lineLayering) BLOCKED_PIECE else BLOCKED_CELL) / flatMiddle, if (lineLayering) MAX_BLOCKED_PIECES else MAX_BLOCKED_CELLS) {
+            clamping = !flatCellBlocked()
+            flatDepth = if (clamping) flatPulled else flatMiddle
+            flatCut(vc, cell[0], cell[1], cell[3], cell[4], cell[6], cell[7], cell[9], cell[10], argb)
+        }
+        clamping = true
+        flatDepth = flatPulled
+    }
+
+    private fun flatCellBlocked(): Boolean {
+        clearBounds()
+        var minScale = 1.0
+        for (i in 0 until 12 step 3) {
+            val x = cell[i]
+            val y = cell[i + 1]
+            val dirX = fwdX + x * rightX + y * downX
+            val dirY = fwdY + x * rightY + y * downY
+            val dirZ = fwdZ + x * rightZ + y * downZ
+            flatDepth = flatPulled
+            val pulled = flatDepthAt(x, y)
+            flatDepth = flatMiddle
+            val middle = flatDepthAt(x, y)
+            minScale = min(minScale, depthScale(dirX * pulled, dirY * pulled, dirZ * pulled) * pulled / middle)
+            addBounds(dirX * middle, dirY * middle, dirZ * middle)
+        }
+        return pathBlocked(minScale)
+    }
+
+    private fun flatCut(
+        vc: VertexConsumer,
+        x1: Double, y1: Double, x2: Double, y2: Double, x3: Double, y3: Double, x4: Double, y4: Double,
+        argb: Int,
+    ) {
         val a1 = aboveFloor(x1, y1)
         val a2 = aboveFloor(x2, y2)
         val a3 = aboveFloor(x3, y3)
@@ -862,25 +909,23 @@ object HitboxRenderer {
     }
 
     private fun classifyFlatFog(thickness: Float) {
-        var minX = Double.MAX_VALUE
-        var minY = Double.MAX_VALUE
-        var minZ = Double.MAX_VALUE
-        var maxX = -Double.MAX_VALUE
-        var maxY = -Double.MAX_VALUE
-        var maxZ = -Double.MAX_VALUE
-        for (i in 0 until flat.n) {
-            val depth = flatDepthAt(flat.x[i], flat.y[i])
-            val x = (fwdX + flat.x[i] * rightX + flat.y[i] * downX) * depth
-            val y = (fwdY + flat.x[i] * rightY + flat.y[i] * downY) * depth
-            val z = (fwdZ + flat.x[i] * rightZ + flat.y[i] * downZ) * depth
-            minX = min(minX, x)
-            minY = min(minY, y)
-            minZ = min(minZ, z)
-            maxX = max(maxX, x)
-            maxY = max(maxY, y)
-            maxZ = max(maxZ, z)
+        clearBounds()
+        addFlatBounds()
+        if (blockerCount > 0) {
+            flatDepth = flatMiddle
+            addFlatBounds()
+            flatDepth = flatPulled
         }
-        classifyFog(minX, minY, minZ, maxX, maxY, maxZ, thickness)
+        classifyFog(boxMin[0], boxMin[1], boxMin[2], boxMax[0], boxMax[1], boxMax[2], thickness)
+    }
+
+    private fun addFlatBounds() {
+        for (i in 0 until flat.n) {
+            val x = flat.x[i]
+            val y = flat.y[i]
+            val depth = flatDepthAt(x, y)
+            addBounds((fwdX + x * rightX + y * downX) * depth, (fwdY + x * rightY + y * downY) * depth, (fwdZ + x * rightZ + y * downZ) * depth)
+        }
     }
 
     internal fun viewRay(
@@ -1033,7 +1078,16 @@ object HitboxRenderer {
         clampInvFar = 1.0 / boxFar
         val span = 1.0 / max(boxNear, NEAR_PLANE) - clampInvFar
         clampSquash = if (span > 0.0) min(1.0, (1.0 / PULL_NEAR - clampInvTarget) / span) else 1.0
-        return findBlockers(d, minX, minY, minZ, maxX, maxY, maxZ, target / boxFar)
+        clearBounds()
+        if (config.flat) {
+            if (!flatten(d)) return false
+            flatDepth = flatMiddle
+            addFlatBounds()
+        } else {
+            addBounds(minX, minY, minZ)
+            addBounds(maxX, maxY, maxZ)
+        }
+        return findBlockers(d, target / boxFar)
     }
 
     private val boxMin = DoubleArray(3)
@@ -1041,28 +1095,32 @@ object HitboxRenderer {
     private val blockMin = DoubleArray(3)
     private val blockMax = DoubleArray(3)
 
-    private fun findBlockers(
-        d: Drawn,
-        minX: Double, minY: Double, minZ: Double, maxX: Double, maxY: Double, maxZ: Double,
-        minScale: Double,
-    ): Boolean {
+    private fun clearBounds() {
+        boxMin.fill(Double.MAX_VALUE)
+        boxMax.fill(-Double.MAX_VALUE)
+    }
+
+    private fun addBounds(x: Double, y: Double, z: Double) {
+        boxMin[0] = min(boxMin[0], x)
+        boxMin[1] = min(boxMin[1], y)
+        boxMin[2] = min(boxMin[2], z)
+        boxMax[0] = max(boxMax[0], x)
+        boxMax[1] = max(boxMax[1], y)
+        boxMax[2] = max(boxMax[2], z)
+    }
+
+    private fun findBlockers(d: Drawn, minScale: Double): Boolean {
         val level = Minecraft.getInstance().level ?: return false
         if (cacheLevel.get() !== level) {
             blockCache.clear()
             cacheLevel = WeakReference(level)
         }
-        boxMin[0] = minX
-        boxMin[1] = minY
-        boxMin[2] = minZ
-        boxMax[0] = maxX
-        boxMax[1] = maxY
-        boxMax[2] = maxZ
-        val x0 = floor(min(minX, minX * minScale) + camX).toInt() - 1
-        val y0 = floor(min(minY, minY * minScale) + camY).toInt() - 1
-        val z0 = floor(min(minZ, minZ * minScale) + camZ).toInt() - 1
-        val x1 = floor(max(maxX, maxX * minScale) + camX).toInt() + 1
-        val y1 = floor(max(maxY, maxY * minScale) + camY).toInt() + 1
-        val z1 = floor(max(maxZ, maxZ * minScale) + camZ).toInt() + 1
+        val x0 = floor(min(boxMin[0], boxMin[0] * minScale) + camX).toInt() - 1
+        val y0 = floor(min(boxMin[1], boxMin[1] * minScale) + camY).toInt() - 1
+        val z0 = floor(min(boxMin[2], boxMin[2] * minScale) + camZ).toInt() - 1
+        val x1 = floor(max(boxMax[0], boxMax[0] * minScale) + camX).toInt() + 1
+        val y1 = floor(max(boxMax[1], boxMax[1] * minScale) + camY).toInt() + 1
+        val z1 = floor(max(boxMax[2], boxMax[2] * minScale) + camZ).toInt() + 1
         if ((x1.toLong() - x0 + 1) * (y1.toLong() - y0 + 1) * (z1.toLong() - z0 + 1) > MAX_PULL_SCAN) return false
         for (x in x0..x1) for (y in y0..y1) for (z in z0..z1) {
             val boxes = cachedBoxes(level, x, y, z)
@@ -1077,17 +1135,21 @@ object HitboxRenderer {
     private fun lineBlocked(
         ax: Double, ay: Double, az: Double, bx: Double, by: Double, bz: Double,
     ): Boolean {
-        boxMin[0] = min(ax, bx)
-        boxMin[1] = min(ay, by)
-        boxMin[2] = min(az, bz)
-        boxMax[0] = max(ax, bx)
-        boxMax[1] = max(ay, by)
-        boxMax[2] = max(az, bz)
-        val minScale = min(1.0, min(depthScale(ax, ay, az), depthScale(bx, by, bz)))
-        for (i in 0 until blockerCount) {
+        clearBounds()
+        addBounds(ax, ay, az)
+        addBounds(bx, by, bz)
+        return pathBlocked(min(1.0, min(depthScale(ax, ay, az), depthScale(bx, by, bz))))
+    }
+
+    private fun pathBlocked(minScale: Double): Boolean {
+        for (n in 0 until blockerCount) {
+            val i = (lastBlocker + n) % blockerCount
             blockers.copyInto(blockMin, 0, i * 6, i * 6 + 3)
             blockers.copyInto(blockMax, 0, i * 6 + 3, i * 6 + 6)
-            if (sweepHitsBlock(blockMin, blockMax, boxMin, boxMax, minScale)) return true
+            if (sweepHitsBlock(blockMin, blockMax, boxMin, boxMax, minScale)) {
+                lastBlocker = i
+                return true
+            }
         }
         return false
     }
@@ -1174,12 +1236,81 @@ object HitboxRenderer {
         argb: Int, once: Boolean = false,
     ) {
         val all = !once || (minX <= 0.0 && minY <= 0.0 && minZ <= 0.0 && maxX >= 0.0 && maxY >= 0.0 && maxZ >= 0.0)
-        if (all || minY > 0.0) quad(vc, minX, minY, minZ, maxX, minY, minZ, maxX, minY, maxZ, minX, minY, maxZ, argb)
-        if (all || maxY < 0.0) quad(vc, minX, maxY, minZ, minX, maxY, maxZ, maxX, maxY, maxZ, maxX, maxY, minZ, argb)
-        if (all || minZ > 0.0) quad(vc, minX, minY, minZ, minX, maxY, minZ, maxX, maxY, minZ, maxX, minY, minZ, argb)
-        if (all || maxZ < 0.0) quad(vc, minX, minY, maxZ, maxX, minY, maxZ, maxX, maxY, maxZ, minX, maxY, maxZ, argb)
-        if (all || minX > 0.0) quad(vc, minX, minY, minZ, minX, minY, maxZ, minX, maxY, maxZ, minX, maxY, minZ, argb)
-        if (all || maxX < 0.0) quad(vc, maxX, minY, minZ, maxX, maxY, minZ, maxX, maxY, maxZ, maxX, minY, maxZ, argb)
+        if (all || minY > 0.0) sideQuad(vc, minX, minY, minZ, maxX, minY, minZ, maxX, minY, maxZ, minX, minY, maxZ, argb)
+        if (all || maxY < 0.0) sideQuad(vc, minX, maxY, minZ, minX, maxY, maxZ, maxX, maxY, maxZ, maxX, maxY, minZ, argb)
+        if (all || minZ > 0.0) sideQuad(vc, minX, minY, minZ, minX, maxY, minZ, maxX, maxY, minZ, maxX, minY, minZ, argb)
+        if (all || maxZ < 0.0) sideQuad(vc, minX, minY, maxZ, maxX, minY, maxZ, maxX, maxY, maxZ, minX, maxY, maxZ, argb)
+        if (all || minX > 0.0) sideQuad(vc, minX, minY, minZ, minX, minY, maxZ, minX, maxY, maxZ, minX, maxY, minZ, argb)
+        if (all || maxX < 0.0) sideQuad(vc, maxX, minY, minZ, maxX, maxY, minZ, maxX, maxY, maxZ, maxX, minY, maxZ, argb)
+    }
+
+    private fun sideQuad(
+        vc: VertexConsumer,
+        x1: Double, y1: Double, z1: Double,
+        x2: Double, y2: Double, z2: Double,
+        x3: Double, y3: Double, z3: Double,
+        x4: Double, y4: Double, z4: Double,
+        argb: Int,
+    ) {
+        if (blockerCount == 0) {
+            quad(vc, x1, y1, z1, x2, y2, z2, x3, y3, z3, x4, y4, z4, argb)
+            return
+        }
+        setCorner(0, x1, y1, z1)
+        setCorner(1, x2, y2, z2)
+        setCorner(2, x3, y3, z3)
+        setCorner(3, x4, y4, z4)
+        splitQuad(BLOCKED_CELL, MAX_BLOCKED_CELLS) {
+            clearBounds()
+            var minScale = 1.0
+            for (i in 0 until 12 step 3) {
+                addBounds(cell[i], cell[i + 1], cell[i + 2])
+                minScale = min(minScale, depthScale(cell[i], cell[i + 1], cell[i + 2]))
+            }
+            clamping = !pathBlocked(minScale)
+            quad(vc, cell[0], cell[1], cell[2], cell[3], cell[4], cell[5], cell[6], cell[7], cell[8], cell[9], cell[10], cell[11], argb)
+        }
+        clamping = true
+    }
+
+    private val corners = DoubleArray(12)
+    private val cell = DoubleArray(12)
+
+    private fun setCorner(corner: Int, x: Double, y: Double, z: Double) {
+        corners[corner * 3] = x
+        corners[corner * 3 + 1] = y
+        corners[corner * 3 + 2] = z
+    }
+
+    private fun cornerGap(a: Int, b: Int): Double {
+        val x = corners[a * 3] - corners[b * 3]
+        val y = corners[a * 3 + 1] - corners[b * 3 + 1]
+        val z = corners[a * 3 + 2] - corners[b * 3 + 2]
+        return sqrt(x * x + y * y + z * z)
+    }
+
+    private inline fun splitQuad(size: Double, most: Int, draw: () -> Unit) {
+        val columns = ceil(max(cornerGap(0, 1), cornerGap(3, 2)) / size).toInt().coerceIn(1, most)
+        val rows = ceil(max(cornerGap(0, 3), cornerGap(1, 2)) / size).toInt().coerceIn(1, most)
+        for (column in 0 until columns) for (row in 0 until rows) {
+            val left = column.toDouble() / columns
+            val right = (column + 1.0) / columns
+            val top = row.toDouble() / rows
+            val bottom = (row + 1.0) / rows
+            setCell(0, left, top)
+            setCell(1, right, top)
+            setCell(2, right, bottom)
+            setCell(3, left, bottom)
+            draw()
+        }
+    }
+
+    private fun setCell(point: Int, u: Double, v: Double) {
+        for (axis in 0..2) {
+            val top = corners[axis] + (corners[3 + axis] - corners[axis]) * u
+            val bottom = corners[9 + axis] + (corners[6 + axis] - corners[9 + axis]) * u
+            cell[point * 3 + axis] = top + (bottom - top) * v
+        }
     }
 
     private val poly = FogPoly()

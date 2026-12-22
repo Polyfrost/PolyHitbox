@@ -80,7 +80,7 @@ internal object HitboxPreview : ConfigPreview {
     private const val VIEW_RAY_LENGTH = 2.0
 
     //? if >1.8.9 {
-    private lateinit var graphics: GuiGraphicsExtractor
+    private var graphics: GuiGraphicsExtractor? = null
 
     override fun render(ctx: GuiGraphicsExtractor, width: Int, height: Int, mouseX: Int, mouseY: Int, tickDelta: Float) {
         graphics = ctx
@@ -128,6 +128,8 @@ internal object HitboxPreview : ConfigPreview {
     @Suppress("UnusedParameter")
     private fun drawPlayer(width: Int, height: Int, mouseX: Int, mouseY: Int) {
         val player = Minecraft.getInstance().player ?: return
+        //? if >1.8.9
+        val graphics = graphics ?: return
         val scale = pixelsPerBlock(height)
         //? if >=26.4 {
         val state = Minecraft.getInstance().entityRenderDispatcher.getRenderer(player).createRenderState(player, 1f)
@@ -297,13 +299,15 @@ internal object HitboxPreview : ConfigPreview {
     private fun quad(x: Double, y: Double, ux: Double, uy: Double, vx: Double, vy: Double, argb: Int, blend: Int) {
         if (ux * vy - uy * vx < 0.0) return quad(x, y, vx, vy, ux, uy, argb, blend)
         //? if >=1.21.6 {
+        val graphics = graphics ?: return
         val pose = graphics.pose()
         pose.pushMatrix()
         pose.mul(Matrix3x2f(ux.toFloat(), uy.toFloat(), vx.toFloat(), vy.toFloat(), x.toFloat(), y.toFloat()))
-        fill(argb, blend)
+        fill(graphics, argb, blend)
         pose.popMatrix()
         //?} elif >1.8.9 {
-        /*val pose = graphics.pose()
+        /*val graphics = graphics ?: return
+        val pose = graphics.pose()
         pose.pushPose()
         pose.mulPose(Matrix4f(
             ux.toFloat(), uy.toFloat(), 0f, 0f,
@@ -311,7 +315,7 @@ internal object HitboxPreview : ConfigPreview {
             0f, 0f, 1f, 0f,
             x.toFloat(), y.toFloat(), 0f, 1f,
         ))
-        fill(argb, blend)
+        fill(graphics, argb, blend)
         pose.popPose()
         *///?} else {
         /*HitboxBlend.apply(blend)
@@ -332,7 +336,7 @@ internal object HitboxPreview : ConfigPreview {
         HitboxRenderTypes.BLEND_MODES.map { GuiPipeline.of(GuiRenderPipelineVariant("polyhitbox_preview_$it", false, ColorTargetState(HitboxBlend.function(it)))) }
     }
 
-    private fun fill(argb: Int, blend: Int) =
+    private fun fill(graphics: GuiGraphicsExtractor, argb: Int, blend: Int) =
         graphics.fill(if (blend == HitboxConfig.BLEND_NORMAL) GuiPipeline.DEFAULT else pipelines[blend - 1], 0, 0, 1, 1, HitboxBlend.fade(argb, blend))
     //?} elif >=1.21.11 {
     /*private val pipelines by lazy {
@@ -342,12 +346,12 @@ internal object HitboxPreview : ConfigPreview {
         }
     }
 
-    private fun fill(argb: Int, blend: Int) =
+    private fun fill(graphics: GuiGraphicsExtractor, argb: Int, blend: Int) =
         graphics.fill(if (blend == HitboxConfig.BLEND_NORMAL) RenderPipelines.GUI else pipelines[blend - 1], 0, 0, 1, 1, HitboxBlend.fade(argb, blend))
     *///?} elif >1.8.9 {
     /*private val types by lazy { HitboxRenderTypes.BLEND_MODES.map { HitboxBlend.renderType("preview_$it", RenderType.gui(), it) } }
 
-    private fun fill(argb: Int, blend: Int) =
+    private fun fill(graphics: GuiGraphicsExtractor, argb: Int, blend: Int) =
         graphics.fill(if (blend == HitboxConfig.BLEND_NORMAL) RenderType.gui() else types[blend - 1], 0, 0, 1, 1, HitboxBlend.fade(argb, blend))
     *///?}
 }

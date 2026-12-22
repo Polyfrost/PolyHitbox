@@ -1242,7 +1242,7 @@ object HitboxRenderer {
     private fun depthScale(x: Double, y: Double, z: Double): Double = depthScaleAt(x * fwdX + y * fwdY + z * fwdZ)
 
     private fun depthScaleAt(depth: Double): Double {
-        if (depth < NEAR_PLANE) return 1.0
+        if (depth < NEAR_PLANE - EPSILON) return 1.0
         return 1.0 / ((clampInvTarget + (1.0 / depth - clampInvFar) * clampSquash) * depth)
     }
 

@@ -1125,10 +1125,10 @@ object HitboxRenderer {
         if (state.isAir) return noBoxes
         if (state.block is AbstractBannerBlock) return bannerBox
         if (state.block is ShulkerBoxBlock || state.block is MovingPistonBlock) return movingBox
-        val shape = state.getShape(level, pos)
-        if (state.block === Blocks.LAVA || state.block is SignBlock || shape === Shapes.block()) return fullBox
+        if (state.block === Blocks.LAVA || state.block === Blocks.POWDER_SNOW || state.block === Blocks.COBWEB || state.block is SignBlock) return fullBox
         if (!state.hasBlockEntity() && !state.canOcclude() && state.getCollisionShape(level, pos).isEmpty) return noBoxes
-        if (shape.isEmpty) return fullBox
+        val shape = state.getShape(level, pos)
+        if (shape.isEmpty || shape === Shapes.block()) return fullBox
         return shape.toAabbs().flatMap { listOf(it.minX, it.minY, it.minZ, it.maxX, it.maxY, it.maxZ) }.toDoubleArray()
     }
     //?} else {

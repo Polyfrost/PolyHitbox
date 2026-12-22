@@ -15,8 +15,6 @@ import net.minecraft.client.renderer.culling.Frustum
 //? if >=26.2
 import net.minecraft.client.renderer.state.level.CameraRenderState
 import net.minecraft.core.BlockPos
-//? if >1.8.9
-import net.minecraft.core.Direction
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
@@ -28,6 +26,13 @@ import net.minecraft.world.entity.projectile.arrow.AbstractArrow
 *///?}
 import net.minecraft.world.level.Level
 //? if >1.8.9 {
+import net.minecraft.world.level.BlockGetter
+import net.minecraft.world.level.block.AbstractBannerBlock
+import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.block.SignBlock
+import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.level.material.Fluids
+import net.minecraft.world.phys.shapes.Shapes
 import org.joml.Matrix4f
 import org.joml.Vector3f
 //?}
@@ -63,10 +68,13 @@ import java.util.Optional
 import java.util.OptionalDouble
 //?}
 //? if = 1.8.9 {
-/*import net.minecraft.client.render.platform.GlStateManager
+/*import net.minecraft.block.BannerBlock
+import net.minecraft.block.material.Material
+import net.minecraft.client.render.platform.GlStateManager
 import net.minecraft.client.render.platform.MemoryTracker
 import net.minecraft.client.render.vertex.DefaultVertexFormat
 import net.minecraft.client.render.vertex.Tesselator
+import net.minecraft.util.math.Box
 import org.lwjgl.opengl.GL11
 *///?}
 
@@ -1020,13 +1028,19 @@ object HitboxRenderer {
         val z1 = floor(max(maxZ, maxZ * minScale) + camZ).toInt() + 1
         if ((x1.toLong() - x0 + 1) * (y1.toLong() - y0 + 1) * (z1.toLong() - z0 + 1) > MAX_PULL_SCAN) return true
         for (x in x0..x1) for (y in y0..y1) for (z in z0..z1) {
-            if (cachedBounds(level, x, y, z) && sweepHitsBlock(blockMin, blockMax, boxMin, boxMax, minScale)) return true
+            val boxes = cachedBoxes(level, x, y, z)
+            for (i in 0 until boxes.size step 6) {
+                setBlockBounds(x, y, z, boxes, i)
+                if (sweepHitsBlock(blockMin, blockMax, boxMin, boxMax, minScale)) return true
+            }
         }
         return false
     }
 
     private val blockCache = BlockBoundsCache()
-    private val localBounds = DoubleArray(6)
+    private val noBoxes = DoubleArray(0)
+    private val fullBox = doubleArrayOf(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)
+    private val bannerBox = doubleArrayOf(0.0, -1.0, 0.0, 1.0, 2.0, 1.0)
     private var cacheLevel = WeakReference<Level>(null)
     private val blocksChanged = AtomicBoolean()
 
@@ -1037,70 +1051,60 @@ object HitboxRenderer {
         if (blocksChanged.getAndSet(false)) blockCache.clear()
     }
 
-    private fun cachedBounds(level: Level, x: Int, y: Int, z: Int): Boolean {
-        val b = localBounds
-        val cacheable = BlockBoundsCache.packable(x, y, z)
+    private fun cachedBoxes(level: Level, x: Int, y: Int, z: Int): DoubleArray {
+        if (!BlockBoundsCache.packable(x, y, z)) return blockBoxes(level, x, y, z)
         val key = BlockBoundsCache.pack(x, y, z)
-        if (!cacheable || !blockCache.get(key, b)) {
-            blockBounds(level, x, y, z, b)
-            if (cacheable) blockCache.put(key, b)
-        }
-        if (b[0].isNaN()) return false
-        setBlockBounds(x, y, z, b[0], b[1], b[2], b[3], b[4], b[5])
-        return true
+        return blockCache.get(key) ?: blockBoxes(level, x, y, z).also { blockCache.put(key, it) }
     }
 
     //? if >1.8.9 {
     private val scanPos = BlockPos.MutableBlockPos()
 
-    private fun blockBounds(level: Level, x: Int, y: Int, z: Int, out: DoubleArray) {
+    private fun blockBoxes(level: Level, x: Int, y: Int, z: Int): DoubleArray {
         val pos = scanPos.set(x, y, z)
-        val state = level.getBlockState(pos)
-        if (state.isAir) return setBounds(out, Double.NaN, 0.0, 0.0, 0.0, 0.0, 0.0)
-        // Block entity models can reach a block above or below their own (banners, hanging signs)
-        if (state.hasBlockEntity()) return setBounds(out, 0.0, -1.0, 0.0, 1.0, 2.0, 1.0)
-        if (!state.canOcclude() && state.getCollisionShape(level, pos).isEmpty) return setBounds(out, Double.NaN, 0.0, 0.0, 0.0, 0.0, 0.0)
-        val shape = if (state.canOcclude() && state.fluidState.isEmpty) state.getShape(level, pos) else null
-        if (shape == null || shape.isEmpty) return setBounds(out, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0)
-        setBounds(
-            out,
-            shape.min(Direction.Axis.X), shape.min(Direction.Axis.Y), shape.min(Direction.Axis.Z),
-            shape.max(Direction.Axis.X), shape.max(Direction.Axis.Y), shape.max(Direction.Axis.Z),
-        )
+        return blockBoxes(level, pos, level.getBlockState(pos))
+    }
+
+    internal fun blockBoxes(level: BlockGetter, pos: BlockPos, state: BlockState): DoubleArray {
+        if (state.isAir) return noBoxes
+        if (state.block is AbstractBannerBlock) return bannerBox
+        if (state.fluidState.type.isSame(Fluids.LAVA)) return fullBox
+        if (!state.hasBlockEntity() && !state.canOcclude() && state.block !== Blocks.POWDER_SNOW &&
+            state.getCollisionShape(level, pos).isEmpty
+        ) return noBoxes
+        val shape = state.getShape(level, pos)
+        if (shape.isEmpty || shape === Shapes.block() || state.block is SignBlock) return fullBox
+        return shape.toAabbs().flatMap { listOf(it.minX, it.minY, it.minZ, it.maxX, it.maxY, it.maxZ) }.toDoubleArray()
     }
     //?} else {
-    /*private fun blockBounds(level: Level, x: Int, y: Int, z: Int, out: DoubleArray) {
+    /*private fun blockBoxes(level: Level, x: Int, y: Int, z: Int): DoubleArray {
         val pos = BlockPos(x, y, z)
+        if (level.isAir(pos)) return noBoxes
         val state = level.getBlockState(pos)
         val block = state.block
-        when {
-            level.isAir(pos) -> setBounds(out, Double.NaN, 0.0, 0.0, 0.0, 0.0, 0.0)
-            level.getBlockEntity(pos) != null -> setBounds(out, 0.0, -1.0, 0.0, 1.0, 2.0, 1.0)
-            !block.isOpaque && block.getCollisionShape(level, pos, state) == null -> setBounds(out, Double.NaN, 0.0, 0.0, 0.0, 0.0, 0.0)
-            else -> setBounds(out, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0)
+        if (block is BannerBlock) return bannerBox
+        if (block.material === Material.LAVA) return fullBox
+        if (block.getCollisionShape(level, pos, state) == null) {
+            return if (block.isOpaque || level.getBlockEntity(pos) != null) fullBox else noBoxes
         }
+        val cell = Box(x.toDouble(), y.toDouble(), z.toDouble(), x + 1.0, y + 1.0, z + 1.0)
+        val boxes = ArrayList<Box>()
+        block.addCollisions(level, pos, state, cell, boxes, null)
+        if (boxes.size > 1) {
+            return boxes.flatMap { listOf(it.minX - x, it.minY - y, it.minZ - z, it.maxX - x, min(it.maxY - y, 1.0), it.maxZ - z) }.toDoubleArray()
+        }
+        block.updateShape(level, pos)
+        return doubleArrayOf(block.minX, block.minY, block.minZ, block.maxX, block.maxY, block.maxZ)
     }
     *///?}
 
-    private fun setBounds(out: DoubleArray, minX: Double, minY: Double, minZ: Double, maxX: Double, maxY: Double, maxZ: Double) {
-        out[0] = minX
-        out[1] = minY
-        out[2] = minZ
-        out[3] = maxX
-        out[4] = maxY
-        out[5] = maxZ
-    }
-
-    private fun setBlockBounds(
-        x: Int, y: Int, z: Int,
-        minX: Double, minY: Double, minZ: Double, maxX: Double, maxY: Double, maxZ: Double,
-    ) {
-        blockMin[0] = x + minX - camX + CONTACT
-        blockMin[1] = y + minY - camY + CONTACT
-        blockMin[2] = z + minZ - camZ + CONTACT
-        blockMax[0] = x + maxX - camX - CONTACT
-        blockMax[1] = y + maxY - camY - CONTACT
-        blockMax[2] = z + maxZ - camZ - CONTACT
+    private fun setBlockBounds(x: Int, y: Int, z: Int, boxes: DoubleArray, i: Int) {
+        blockMin[0] = x + boxes[i] - camX + CONTACT
+        blockMin[1] = y + boxes[i + 1] - camY + CONTACT
+        blockMin[2] = z + boxes[i + 2] - camZ + CONTACT
+        blockMax[0] = x + boxes[i + 3] - camX - CONTACT
+        blockMax[1] = y + boxes[i + 4] - camY - CONTACT
+        blockMax[2] = z + boxes[i + 5] - camZ - CONTACT
     }
 
     private fun depthScale(x: Double, y: Double, z: Double): Double {
@@ -1499,10 +1503,6 @@ object HitboxRenderer {
 internal fun sweepHitsBlock(
     blockMin: DoubleArray, blockMax: DoubleArray, boxMin: DoubleArray, boxMax: DoubleArray, minScale: Double,
 ): Boolean {
-    if (blockMin[0] < boxMax[0] && blockMax[0] > boxMin[0] &&
-        blockMin[1] < boxMax[1] && blockMax[1] > boxMin[1] &&
-        blockMin[2] < boxMax[2] && blockMax[2] > boxMin[2]
-    ) return false
     var lo = 1.0
     var hi = 1.0 / minScale
     for (i in 0..2) {
@@ -1525,7 +1525,7 @@ internal fun sweepHitsBlock(
 internal class BlockBoundsCache {
     private var keys = LongArray(INITIAL_CAPACITY)
     private var stamps = IntArray(INITIAL_CAPACITY)
-    private var values = DoubleArray(INITIAL_CAPACITY * 6)
+    private var values = arrayOfNulls<DoubleArray>(INITIAL_CAPACITY)
     private var shift = 64 - Integer.numberOfTrailingZeros(INITIAL_CAPACITY)
     private var stamp = 1
     private var size = 0
@@ -1538,14 +1538,12 @@ internal class BlockBoundsCache {
         }
     }
 
-    fun get(key: Long, out: DoubleArray): Boolean {
+    fun get(key: Long): DoubleArray? {
         val i = find(key)
-        if (stamps[i] != stamp) return false
-        values.copyInto(out, 0, i * 6, i * 6 + 6)
-        return true
+        return if (stamps[i] == stamp) values[i] else null
     }
 
-    fun put(key: Long, bounds: DoubleArray) {
+    fun put(key: Long, boxes: DoubleArray) {
         if (size >= MAX_SIZE) clear()
         if ((size + 1) * 2 > keys.size) grow()
         val i = find(key)
@@ -1554,7 +1552,7 @@ internal class BlockBoundsCache {
             keys[i] = key
             size++
         }
-        bounds.copyInto(values, i * 6, 0, 6)
+        values[i] = boxes
     }
 
     private fun find(key: Long): Int {
@@ -1571,7 +1569,7 @@ internal class BlockBoundsCache {
         // Allocate before assigning so an OOM can't leave the arrays mismatched
         val newKeys = LongArray(oldKeys.size * 2)
         val newStamps = IntArray(oldKeys.size * 2)
-        val newValues = DoubleArray(oldValues.size * 2)
+        val newValues = arrayOfNulls<DoubleArray>(oldValues.size * 2)
         keys = newKeys
         stamps = newStamps
         values = newValues
@@ -1581,7 +1579,7 @@ internal class BlockBoundsCache {
             val i = find(oldKeys[j])
             keys[i] = oldKeys[j]
             stamps[i] = stamp
-            oldValues.copyInto(values, i * 6, j * 6, j * 6 + 6)
+            values[i] = oldValues[j]
         }
     }
 

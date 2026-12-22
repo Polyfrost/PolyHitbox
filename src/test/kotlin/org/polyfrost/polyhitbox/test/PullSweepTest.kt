@@ -67,6 +67,16 @@ class PullSweepTest {
     }
 
     @Test
+    fun `a corner block only covers the part of the line behind it`() {
+        val block = Pair(doubleArrayOf(-0.5, -1.6, 9.0), doubleArrayOf(0.5, -1.1, 9.9))
+        fun edgeHit(y0: Double, y1: Double) =
+            sweepHitsBlock(block.first, block.second, doubleArrayOf(0.3, y0, 10.0), doubleArrayOf(0.3, y1, 10.0), minScale)
+        assertTrue(edgeHit(-1.6, -1.475))
+        assertFalse(edgeHit(-0.5, -0.375))
+        assertFalse(edgeHit(0.0, 0.125))
+    }
+
+    @Test
     fun `furnace the entity stands on is not in the way but one in front is`() {
         assertFalse(hits(-0.5, -2.6, 9.8, 0.5, -1.6, 10.8))
         assertTrue(hits(-0.5, -1.6, 8.9, 0.5, -0.6, 9.9))
@@ -84,7 +94,7 @@ class PullSweepTest {
         Bootstrap.bootStrap()
         fun boxes(block: Block) = HitboxRenderer.blockBoxes(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, block.defaultBlockState())
         val full = doubleArrayOf(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)
-        for (block in listOf(Blocks.STONE, Blocks.GLASS, Blocks.OAK_LEAVES, Blocks.FURNACE, Blocks.LAVA, Blocks.POWDER_SNOW, Blocks.OAK_SIGN)) {
+        for (block in listOf(Blocks.STONE, Blocks.GLASS, Blocks.OAK_LEAVES, Blocks.FURNACE, Blocks.LAVA, Blocks.POWDER_SNOW, Blocks.COBWEB, Blocks.OAK_SIGN)) {
             assertArrayEquals(full, boxes(block), "$block")
         }
         for (block in listOf(Blocks.AIR, Blocks.WATER, Blocks.SHORT_GRASS, Blocks.TALL_GRASS, Blocks.POPPY, Blocks.TORCH, Blocks.VINE)) {

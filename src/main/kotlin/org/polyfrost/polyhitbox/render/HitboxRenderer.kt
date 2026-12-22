@@ -29,9 +29,10 @@ import net.minecraft.world.level.Level
 import net.minecraft.world.level.BlockGetter
 import net.minecraft.world.level.block.AbstractBannerBlock
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.block.ShulkerBoxBlock
 import net.minecraft.world.level.block.SignBlock
+import net.minecraft.world.level.block.piston.MovingPistonBlock
 import net.minecraft.world.level.block.state.BlockState
-import net.minecraft.world.level.material.Fluids
 import net.minecraft.world.phys.shapes.Shapes
 import org.joml.Matrix4f
 import org.joml.Vector3f
@@ -49,6 +50,7 @@ import org.polyfrost.polyhitbox.config.ModConfig
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
@@ -69,12 +71,14 @@ import java.util.OptionalDouble
 //?}
 //? if = 1.8.9 {
 /*import net.minecraft.block.BannerBlock
+import net.minecraft.block.MovingBlock
+import net.minecraft.block.SignBlock
 import net.minecraft.block.material.Material
 import net.minecraft.client.render.platform.GlStateManager
 import net.minecraft.client.render.platform.MemoryTracker
 import net.minecraft.client.render.vertex.DefaultVertexFormat
 import net.minecraft.client.render.vertex.Tesselator
-import net.minecraft.util.math.Box
+import net.minecraft.world.phys.AABB
 import org.lwjgl.opengl.GL11
 *///?}
 
@@ -121,6 +125,9 @@ object HitboxRenderer {
     // The pulled path widens with distance, so a far box (e.g. one lerping across a teleport) would scan billions of blocks
     private const val MAX_PULL_SCAN = 1L shl 16
 
+    private const val BLOCKED_PIECE = 0.125
+    private const val MAX_BLOCKED_PIECES = 64
+
     private var camX = 0.0
     private var camY = 0.0
     private var camZ = 0.0
@@ -164,6 +171,8 @@ object HitboxRenderer {
     private var clampInvTarget = 0.0
     private var clampInvFar = 0.0
     private var clampSquash = 1.0
+    private var blockers = DoubleArray(0)
+    private var blockerCount = 0
 
     private fun active(): Boolean =
         ModConfig.enabled &&
@@ -396,6 +405,16 @@ object HitboxRenderer {
         var clampInvFar = 0.0
         var clampSquash = 0.0
 
+        var blockers = DoubleArray(6 * 8)
+        var blockerCount = 0
+
+        fun addBlocker(min: DoubleArray, max: DoubleArray) {
+            val i = blockerCount++ * 6
+            if (i == blockers.size) blockers = blockers.copyOf(i * 2)
+            min.copyInto(blockers, i)
+            max.copyInto(blockers, i + 3)
+        }
+
         fun color(argb: Int): Int {
             passes = passes or passOf(argb, config.blendMode)
             return argb
@@ -459,7 +478,8 @@ object HitboxRenderer {
             d.rayEndZ = d.rayStartZ + view.z * VIEW_RAY_LENGTH
         }
 
-        d.clamps = config.drawOverEntity && setClamp(config, d.minX, d.minY, d.minZ, d.maxX, d.maxY, d.maxZ)
+        d.blockerCount = 0
+        d.clamps = config.drawOverEntity && setClamp(config, d) && (!config.flat || d.blockerCount == 0)
         d.clampInvTarget = clampInvTarget
         d.clampInvFar = clampInvFar
         d.clampSquash = clampSquash
@@ -606,6 +626,8 @@ object HitboxRenderer {
         clampInvTarget = d.clampInvTarget
         clampInvFar = d.clampInvFar
         clampSquash = d.clampSquash
+        blockers = d.blockers
+        blockerCount = if (d.clamps) d.blockerCount else 0
 
         if (config.flat) {
             drawFlat(vc, d, pass)
@@ -614,8 +636,10 @@ object HitboxRenderer {
         }
         if (config.showSide && passOf(d.sideArgb, config.blendMode) == pass) {
             lineLayering = false
+            clamping = d.clamps && blockerCount == 0
             classifyFog(d.minX, d.minY, d.minZ, d.maxX, d.maxY, d.maxZ, 0f)
             fillBox(vc, d.minX, d.minY, d.minZ, d.maxX, d.maxY, d.maxZ, d.sideArgb, config.blendMode == HitboxConfig.BLEND_INVERT)
+            clamping = d.clamps
         }
         lineLayering = true
         if (config.showOutline && passOf(d.outlineArgb, config.blendMode) == pass) {
@@ -635,6 +659,7 @@ object HitboxRenderer {
         val config = d.config
         if (config.showViewRay && passOf(d.viewRayArgb, config.blendMode) == pass) {
             clamping = false
+            blockerCount = 0
             viewRay(vc, config, d.rayStartX, d.eyeY, d.rayStartZ, d.rayEndX, d.rayEndY, d.rayEndZ, d.viewRayArgb, config.viewRayThickness)
         }
         lineLayering = false
@@ -893,7 +918,7 @@ object HitboxRenderer {
         ax: Double, ay: Double, az: Double, bx: Double, by: Double, bz: Double,
         argb: Int, thickness: Float,
     ) {
-        if (mode == HitboxConfig.NORMAL) {
+        if (mode == HitboxConfig.NORMAL && blockerCount == 0) {
             ribbon(vc, ax, ay, az, bx, by, bz, thickness, argb)
             return
         }
@@ -907,12 +932,17 @@ object HitboxRenderer {
         val uy = dy / total
         val uz = dz / total
         linePieces(mode, total, dashLength) { start, end ->
-            ribbon(
-                vc,
-                ax + ux * start, ay + uy * start, az + uz * start,
-                ax + ux * end, ay + uy * end, az + uz * end,
-                thickness, argb,
-            )
+            val pieces = if (blockerCount == 0) 1 else ceil((end - start) / BLOCKED_PIECE).toInt().coerceIn(1, MAX_BLOCKED_PIECES)
+            for (i in 0 until pieces) {
+                val from = start + (end - start) * i / pieces
+                val to = start + (end - start) * (i + 1) / pieces
+                ribbon(
+                    vc,
+                    ax + ux * from, ay + uy * from, az + uz * from,
+                    ax + ux * to, ay + uy * to, az + uz * to,
+                    thickness, argb,
+                )
+            }
         }
     }
 
@@ -959,6 +989,8 @@ object HitboxRenderer {
         val unit = if (lengthSq < EPSILON) 0.0 else thickness * ribbonScale / sqrt(lengthSq)
         val sa = unit * widthDepth(ax * fwdX + ay * fwdY + az * fwdZ, thickness)
         val sb = unit * widthDepth(bx * fwdX + by * fwdY + bz * fwdZ, thickness)
+        val pulled = clamping
+        if (blockerCount > 0) clamping = pulled && !lineBlocked(ax, ay, az, bx, by, bz)
         quad(
             vc,
             ax + cx * sa, ay + cy * sa, az + cz * sa,
@@ -967,6 +999,7 @@ object HitboxRenderer {
             ax - cx * sa, ay - cy * sa, az - cz * sa,
             argb,
         )
+        clamping = pulled
     }
 
     // world-space width grows with depth so the ribbon keeps a constant on-screen width
@@ -977,10 +1010,13 @@ object HitboxRenderer {
         return max(min(clamped, THIN_FROM), clamped * floor)
     }
 
-    private fun setClamp(
-        config: HitboxConfig,
-        minX: Double, minY: Double, minZ: Double, maxX: Double, maxY: Double, maxZ: Double,
-    ): Boolean {
+    private fun setClamp(config: HitboxConfig, d: Drawn): Boolean {
+        val minX = d.minX
+        val minY = d.minY
+        val minZ = d.minZ
+        val maxX = d.maxX
+        val maxY = d.maxY
+        val maxZ = d.maxZ
         var thickness = 0f
         if (config.showOutline) thickness = max(thickness, config.outlineThickness)
         if (config.showEyeHeight) thickness = max(thickness, config.eyeHeightThickness)
@@ -997,7 +1033,7 @@ object HitboxRenderer {
         clampInvFar = 1.0 / boxFar
         val span = 1.0 / max(boxNear, NEAR_PLANE) - clampInvFar
         clampSquash = if (span > 0.0) min(1.0, (1.0 / PULL_NEAR - clampInvTarget) / span) else 1.0
-        return !pullCrossesBlock(minX, minY, minZ, maxX, maxY, maxZ, target / boxFar)
+        return findBlockers(d, minX, minY, minZ, maxX, maxY, maxZ, target / boxFar)
     }
 
     private val boxMin = DoubleArray(3)
@@ -1005,11 +1041,12 @@ object HitboxRenderer {
     private val blockMin = DoubleArray(3)
     private val blockMax = DoubleArray(3)
 
-    private fun pullCrossesBlock(
+    private fun findBlockers(
+        d: Drawn,
         minX: Double, minY: Double, minZ: Double, maxX: Double, maxY: Double, maxZ: Double,
         minScale: Double,
     ): Boolean {
-        val level = Minecraft.getInstance().level ?: return true
+        val level = Minecraft.getInstance().level ?: return false
         if (cacheLevel.get() !== level) {
             blockCache.clear()
             cacheLevel = WeakReference(level)
@@ -1026,13 +1063,31 @@ object HitboxRenderer {
         val x1 = floor(max(maxX, maxX * minScale) + camX).toInt() + 1
         val y1 = floor(max(maxY, maxY * minScale) + camY).toInt() + 1
         val z1 = floor(max(maxZ, maxZ * minScale) + camZ).toInt() + 1
-        if ((x1.toLong() - x0 + 1) * (y1.toLong() - y0 + 1) * (z1.toLong() - z0 + 1) > MAX_PULL_SCAN) return true
+        if ((x1.toLong() - x0 + 1) * (y1.toLong() - y0 + 1) * (z1.toLong() - z0 + 1) > MAX_PULL_SCAN) return false
         for (x in x0..x1) for (y in y0..y1) for (z in z0..z1) {
             val boxes = cachedBoxes(level, x, y, z)
             for (i in 0 until boxes.size step 6) {
                 setBlockBounds(x, y, z, boxes, i)
-                if (sweepHitsBlock(blockMin, blockMax, boxMin, boxMax, minScale)) return true
+                if (sweepHitsBlock(blockMin, blockMax, boxMin, boxMax, minScale)) d.addBlocker(blockMin, blockMax)
             }
+        }
+        return true
+    }
+
+    private fun lineBlocked(
+        ax: Double, ay: Double, az: Double, bx: Double, by: Double, bz: Double,
+    ): Boolean {
+        boxMin[0] = min(ax, bx)
+        boxMin[1] = min(ay, by)
+        boxMin[2] = min(az, bz)
+        boxMax[0] = max(ax, bx)
+        boxMax[1] = max(ay, by)
+        boxMax[2] = max(az, bz)
+        val minScale = min(1.0, min(depthScale(ax, ay, az), depthScale(bx, by, bz)))
+        for (i in 0 until blockerCount) {
+            blockers.copyInto(blockMin, 0, i * 6, i * 6 + 3)
+            blockers.copyInto(blockMax, 0, i * 6 + 3, i * 6 + 6)
+            if (sweepHitsBlock(blockMin, blockMax, boxMin, boxMax, minScale)) return true
         }
         return false
     }
@@ -1041,6 +1096,7 @@ object HitboxRenderer {
     private val noBoxes = DoubleArray(0)
     private val fullBox = doubleArrayOf(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)
     private val bannerBox = doubleArrayOf(0.0, -1.0, 0.0, 1.0, 2.0, 1.0)
+    private val movingBox = doubleArrayOf(-1.0, -1.0, -1.0, 2.0, 2.0, 2.0)
     private var cacheLevel = WeakReference<Level>(null)
     private val blocksChanged = AtomicBoolean()
 
@@ -1068,12 +1124,11 @@ object HitboxRenderer {
     internal fun blockBoxes(level: BlockGetter, pos: BlockPos, state: BlockState): DoubleArray {
         if (state.isAir) return noBoxes
         if (state.block is AbstractBannerBlock) return bannerBox
-        if (state.fluidState.type.isSame(Fluids.LAVA)) return fullBox
-        if (!state.hasBlockEntity() && !state.canOcclude() && state.block !== Blocks.POWDER_SNOW &&
-            state.getCollisionShape(level, pos).isEmpty
-        ) return noBoxes
+        if (state.block is ShulkerBoxBlock || state.block is MovingPistonBlock) return movingBox
         val shape = state.getShape(level, pos)
-        if (shape.isEmpty || shape === Shapes.block() || state.block is SignBlock) return fullBox
+        if (state.block === Blocks.LAVA || state.block is SignBlock || shape === Shapes.block()) return fullBox
+        if (!state.hasBlockEntity() && !state.canOcclude() && state.getCollisionShape(level, pos).isEmpty) return noBoxes
+        if (shape.isEmpty) return fullBox
         return shape.toAabbs().flatMap { listOf(it.minX, it.minY, it.minZ, it.maxX, it.maxY, it.maxZ) }.toDoubleArray()
     }
     //?} else {
@@ -1082,13 +1137,13 @@ object HitboxRenderer {
         if (level.isAir(pos)) return noBoxes
         val state = level.getBlockState(pos)
         val block = state.block
+        if (block.isOpaque) return fullBox
         if (block is BannerBlock) return bannerBox
-        if (block.material === Material.LAVA) return fullBox
-        if (block.getCollisionShape(level, pos, state) == null) {
-            return if (block.isOpaque || level.getBlockEntity(pos) != null) fullBox else noBoxes
-        }
-        val cell = Box(x.toDouble(), y.toDouble(), z.toDouble(), x + 1.0, y + 1.0, z + 1.0)
-        val boxes = ArrayList<Box>()
+        if (block is MovingBlock) return movingBox
+        if (block.material === Material.LAVA || block is SignBlock) return fullBox
+        if (block.getCollisionShape(level, pos, state) == null && !block.material.isSolid) return noBoxes
+        val cell = AABB(x.toDouble(), y.toDouble(), z.toDouble(), x + 1.0, y + 1.0, z + 1.0)
+        val boxes = ArrayList<AABB>()
         block.addCollisions(level, pos, state, cell, boxes, null)
         if (boxes.size > 1) {
             return boxes.flatMap { listOf(it.minX - x, it.minY - y, it.minZ - z, it.maxX - x, min(it.maxY - y, 1.0), it.maxZ - z) }.toDoubleArray()

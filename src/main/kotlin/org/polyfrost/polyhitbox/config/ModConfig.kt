@@ -230,24 +230,7 @@ object ModConfig : Config(
             it.addMetadata("subcategory", sub)
         }
 
-        val overrideProp: Property<Boolean>? = if (isDefault) {
-            null
-        } else {
-            val parent = if (HitboxCategory.inheritsProjectile(category.config)) "Projectile" else "General"
-            Properties.functional(
-                Supplier { cfg().override }, Consumer { cfg().override = it },
-                "${key}_override", "Override $parent",
-                if (parent == "Projectile") {
-                    "Use these settings for ${category.displayName} instead of the Projectile ones, or the General ones if Projectile doesn't override General."
-                } else {
-                    "Use these settings for ${category.displayName} instead of the General ones."
-                },
-                Boolean::class.java,
-            ).also {
-                it.addMetadata("category", tab)
-                it.addMetadata("subcategory", sub)
-            }
-        }
+        val overrideProp = if (isDefault) null else overrideSwitch(category, tab, sub)
 
         val showCondition = radio(
             "${key}_showCondition", "Show Condition",
@@ -386,9 +369,26 @@ object ModConfig : Config(
         lineStyle.addCallback(Predicate<Int> { dashFactor.revaluateDisplay(); false })
         val flatOptions = listOf(flatShape, flatKeepOnScreen)
         flatOptions.forEach { it.addDisplayCondition(Supplier { shown(cfg().flat) }) }
-        flat.addCallback(Predicate<Boolean> { flatOptions.forEach { it.revaluateDisplay() }; false })
+        flat.addCallback(Predicate<Boolean> { flatOptions.forEach { option -> option.revaluateDisplay() }; false })
         //? if = 1.8.9
         //if (category == HitboxCategory.END_CRYSTAL || category == HitboxCategory.WIND_CHARGE) tree.onAllProps { _, p -> p.addDisplayCondition(Supplier { Display.HIDDEN }) }
+    }
+
+    private fun overrideSwitch(category: HitboxCategory, tab: String, sub: String): Property<Boolean> {
+        val parent = if (HitboxCategory.inheritsProjectile(category.config)) "Projectile" else "General"
+        return Properties.functional(
+            Supplier { category.config.override }, Consumer { category.config.override = it },
+            "${category.name}_override", "Override $parent",
+            if (parent == "Projectile") {
+                "Use these settings for ${category.displayName} instead of the Projectile ones, or the General ones if Projectile doesn't override General."
+            } else {
+                "Use these settings for ${category.displayName} instead of the General ones."
+            },
+            Boolean::class.java,
+        ).also {
+            it.addMetadata("category", tab)
+            it.addMetadata("subcategory", sub)
+        }
     }
 
     private fun revaluateDisplays(tree: Tree) {

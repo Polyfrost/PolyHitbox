@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalOneConfigUiApi::class)
-
 package org.polyfrost.polyhitbox.render
 
 import net.minecraft.client.Minecraft
@@ -58,6 +56,8 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+// OneConfig only draws a preview next to the settings through ConfigPreview, which is still experimental
+@OptIn(ExperimentalOneConfigUiApi::class)
 internal object HitboxPreview : ConfigPreview {
     private const val HALF_WIDTH = 0.3
     private const val PLAYER_HEIGHT = 1.8
@@ -124,6 +124,8 @@ internal object HitboxPreview : ConfigPreview {
 
     private fun pixelsPerBlock(height: Int): Int = (height * 0.36f).toInt()
 
+    // 26.4 turns the player by turn and tilt instead of the mouse position
+    @Suppress("UnusedParameter")
     private fun drawPlayer(width: Int, height: Int, mouseX: Int, mouseY: Int) {
         val player = Minecraft.getInstance().player ?: return
         val scale = pixelsPerBlock(height)

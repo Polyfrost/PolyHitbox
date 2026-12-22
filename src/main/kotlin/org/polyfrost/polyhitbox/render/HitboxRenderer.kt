@@ -845,6 +845,7 @@ object HitboxRenderer {
             val middle = flatDepthAt(x, y)
             minScale = min(minScale, depthScale(dirX * pulled, dirY * pulled, dirZ * pulled) * pulled / middle)
             addBounds(dirX * middle, dirY * middle, dirZ * middle)
+            addFloorCut(dirX, dirY, dirZ)
         }
         return pathBlocked(minScale)
     }
@@ -924,8 +925,16 @@ object HitboxRenderer {
             val x = flat.x[i]
             val y = flat.y[i]
             val depth = flatDepthAt(x, y)
-            addBounds((fwdX + x * rightX + y * downX) * depth, (fwdY + x * rightY + y * downY) * depth, (fwdZ + x * rightZ + y * downZ) * depth)
+            val dirX = fwdX + x * rightX + y * downX
+            val dirY = fwdY + x * rightY + y * downY
+            val dirZ = fwdZ + x * rightZ + y * downZ
+            addBounds(dirX * depth, dirY * depth, dirZ * depth)
+            addFloorCut(dirX, dirY, dirZ)
         }
+    }
+
+    private fun addFloorCut(dirX: Double, dirY: Double, dirZ: Double) {
+        if (flatFloor < 0.0 && dirY * flatDepth < flatFloor) addBounds(dirX * flatDepth, flatFloor, dirZ * flatDepth)
     }
 
     internal fun viewRay(

@@ -380,8 +380,7 @@ object HitboxRenderer {
     }
 
     // Worked out once per frame so both passes agree on each element's alpha
-    internal class Drawn {
-        lateinit var config: HitboxConfig
+    internal class Drawn(var config: HitboxConfig) {
         var passes = 0
 
         var sideArgb = 0
@@ -435,7 +434,7 @@ object HitboxRenderer {
     }
 
     private fun addDrawn(entity: Entity, config: HitboxConfig) {
-        if (drawnCount == drawn.size) drawn.add(Drawn())
+        if (drawnCount == drawn.size) drawn.add(Drawn(config))
         val d = drawn[drawnCount++]
         d.config = config
         d.passes = 0

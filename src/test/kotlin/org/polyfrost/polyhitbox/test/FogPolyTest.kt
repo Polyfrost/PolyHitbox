@@ -321,14 +321,14 @@ class FogPolyTest {
             fields.zip(listOf(0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0e-3)).forEach { (field, value) -> field.setDouble(null, value) }
             fog(0f, Float.MAX_VALUE, Float.MAX_VALUE)
             for (flat in listOf(false, true)) for (sides in listOf(false, true)) {
-                val hitbox = HitboxRenderer.Drawn().apply {
-                    config = HitboxConfig().also {
-                        it.flat = flat
-                        it.showSide = sides
-                        it.showOutline = !sides
-                        it.showEyeHeight = false
-                        it.showViewRay = false
-                    }
+                val config = HitboxConfig().also {
+                    it.flat = flat
+                    it.showSide = sides
+                    it.showOutline = !sides
+                    it.showEyeHeight = false
+                    it.showViewRay = false
+                }
+                val hitbox = HitboxRenderer.Drawn(config).apply {
                     sideArgb = argb
                     outlineArgb = argb
                     minX = -0.3

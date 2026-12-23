@@ -12,7 +12,7 @@
         "sources": "https://github.com/Polyfrost/PolyHitbox",
         "issues": "https://github.com/Polyfrost/PolyHitbox/issues"
     },
-    "license": "LGPL-3.0-or-later",
+    "license": "LicenseRef-GPL-3.0-with-Minecraft-Linking-Exception",
     "icon": "assets/${mod_id}/polyhitbox.svg",
     "environment": "client",
     "accessWidener": "polyhitbox.ct",

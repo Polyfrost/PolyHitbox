@@ -168,6 +168,7 @@ object HitboxRenderer {
     private var selfInFirstPerson: Entity? = null
     private var toggled = false
     private var hideAll = false
+    private var holding = false
     private var colorProviders: Array<HitboxColorProvider> = emptyArray()
 
     private var clamping = false
@@ -329,10 +330,11 @@ object HitboxRenderer {
 
     private fun beginFrame(cull: Frustum?): Boolean {
         if (!active()) return false
-        if (!HitboxCategory.anythingVisible()) return false
         val mc = Minecraft.getInstance()
         val level = mc.level ?: return false
         val player = mc.player ?: return false
+        holding = HitboxCategory.anyHolding() && HeldItems.active(player)
+        if (!HitboxCategory.anythingVisible(holding)) return false
         val camera = mc.entityRenderDispatcher.camera ?: return false
         readCamera(camera)
         //? if >1.8.9
@@ -502,6 +504,7 @@ object HitboxRenderer {
             0 -> !hideAll
             1 -> toggled
             2 -> entity === hovered
+            HitboxConfig.HOLDING -> holding
             else -> false
         }
         return if (shown) config else null

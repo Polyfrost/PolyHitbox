@@ -105,13 +105,19 @@ enum class HitboxCategory(
             else -> DEFAULT.config
         }
 
-        fun anythingVisible(): Boolean {
+        fun anyHolding(): Boolean {
+            for (category in all) if (effective(category.config).showCondition == HitboxConfig.HOLDING) return true
+            return false
+        }
+
+        fun anythingVisible(holding: Boolean): Boolean {
             for (category in all) {
                 val cfg = effective(category.config)
                 when (cfg.showCondition) {
                     ALWAYS -> if (ModConfig.hideAll) continue
                     TOGGLED -> if (!ModConfig.toggled) continue
                     NEVER -> continue
+                    HitboxConfig.HOLDING -> if (!holding) continue
                 }
                 if (!cfg.showSide && !cfg.showOutline && !cfg.showEyeHeight && !cfg.showViewRay) continue
                 return true

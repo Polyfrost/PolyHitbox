@@ -1,4 +1,5 @@
 ## 1.5.1
+- Added a Held show condition that shows hitboxes while you hold chosen items
 - Line thickness sliders now go down to 1 pixel
 
 ## 1.5.0

@@ -174,7 +174,11 @@ class FogPolyTest {
         return (argb and 0xFF000000.toInt()) or channel(16) or channel(8) or channel(0)
     }
 
-    private fun draw(fogAt: (Double, Double, Double) -> Double, render: (VertexConsumer) -> Unit): List<Drawn> {
+    private fun draw(
+        fogAt: (Double, Double, Double) -> Double,
+        vertexScale: Double = 1.0,
+        render: (VertexConsumer) -> Unit,
+    ): List<Drawn> {
         val positions = ArrayList<FloatArray>()
         val drawn = ArrayList<Drawn>()
         lateinit var vc: VertexConsumer
@@ -197,12 +201,12 @@ class FogPolyTest {
         assertTrue(positions.isEmpty())
         assertEquals(0, drawn.size % 4)
         for (v in drawn) {
-            val expected = fogged(fogAt(v.x.toDouble(), v.y.toDouble(), v.z.toDouble()))
+            val expected = fogged(fogAt(v.x / vertexScale, v.y / vertexScale, v.z / vertexScale))
             for (shift in 0..24 step 8) assertTrue(abs((v.color ushr shift and 0xFF) - (expected ushr shift and 0xFF)) <= 1)
         }
         for (quad in drawn.chunked(4)) {
-            val a = quad.map { HitboxFog.distanceA(it.x.toDouble(), it.y.toDouble(), it.z.toDouble()) }
-            val b = quad.map { HitboxFog.distanceB(it.x.toDouble(), it.y.toDouble(), it.z.toDouble()) }
+            val a = quad.map { HitboxFog.distanceA(it.x / vertexScale, it.y / vertexScale, it.z / vertexScale) }
+            val b = quad.map { HitboxFog.distanceB(it.x / vertexScale, it.y / vertexScale, it.z / vertexScale) }
             for (cut in HitboxFog.cutsA) assertFalse(a.min() < cut - 1.0e-4 && a.max() > cut + 1.0e-4)
             for (cut in HitboxFog.cutsB) assertFalse(b.min() < cut - 1.0e-4 && b.max() > cut + 1.0e-4)
         }
@@ -272,7 +276,9 @@ class FogPolyTest {
         ax: Double, ay: Double, az: Double, bx: Double, by: Double, bz: Double,
         thickness: Float,
     ): List<Drawn> {
-        val ray = draw(fogAt) { HitboxRenderer.viewRay(it, HitboxConfig(), ax, ay, az, bx, by, bz, argb, thickness) }
+        val ray = draw(fogAt, HitboxRenderer.VIEW_OFFSET_SCALE) {
+            HitboxRenderer.viewRay(it, HitboxConfig(), ax, ay, az, bx, by, bz, argb, thickness)
+        }
         for (quad in ray.chunked(4)) assertTrue(area(quad) > 0.0)
         return ray
     }
@@ -302,6 +308,96 @@ class FogPolyTest {
             forward.setDouble(null, 0.0)
             scale.setDouble(null, savedScale)
             fog(0f, Float.MAX_VALUE, Float.MAX_VALUE)
+        }
+    }
+
+    @Test
+    fun `a block in front only stops the pull where it covers the shape`() {
+        val names = listOf("fwdX", "fwdY", "fwdZ", "rightX", "rightY", "rightZ", "downX", "downY", "downZ", "ribbonScale")
+        val fields = names.map { HitboxRenderer::class.java.getDeclaredField(it).apply { isAccessible = true } }
+        val saved = fields.map { it.getDouble(null) }
+        try {
+            fields.zip(listOf(0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0e-3)).forEach { (field, value) -> field.setDouble(null, value) }
+            fog(0f, Float.MAX_VALUE, Float.MAX_VALUE)
+            for (flat in listOf(false, true)) for (sides in listOf(false, true)) {
+                val hitbox = HitboxRenderer.Drawn().apply {
+                    config = HitboxConfig().also {
+                        it.flat = flat
+                        it.showSide = sides
+                        it.showOutline = !sides
+                        it.showEyeHeight = false
+                        it.showViewRay = false
+                    }
+                    sideArgb = argb
+                    outlineArgb = argb
+                    minX = -0.3
+                    minY = -1.6
+                    minZ = 10.0
+                    maxX = 0.3
+                    maxY = 0.2
+                    maxZ = 10.6
+                    clamps = true
+                    clampInvTarget = 1.0 / 9.5
+                    clampInvFar = 1.0 / 10.6
+                    clampSquash = 1.0
+                }
+                fun depths() = draw({ _, _, _ -> 0.0 }) { vc -> for (pass in 1..2) HitboxRenderer.drawEntity(vc, hitbox, pass) }
+                assertTrue(depths().all { it.z < 9.6f }, "open, flat=$flat sides=$sides")
+                hitbox.addBlocker(doubleArrayOf(-0.5, -1.6, 9.0), doubleArrayOf(0.5, -1.1, 9.9))
+                val drawn = depths()
+                assertTrue(drawn.filter { it.y < -1.3f }.all { it.z > 9.6f }, "behind the step, flat=$flat sides=$sides")
+                val above = drawn.filter { it.y > -0.7f }
+                assertTrue(above.isNotEmpty() && above.all { it.z < 9.6f }, "above the step, flat=$flat sides=$sides")
+            }
+        } finally {
+            fields.zip(saved).forEach { (field, value) -> field.setDouble(null, value) }
+        }
+    }
+
+    @Test
+    fun `lines apply vanilla view offset z-layering while sides do not`() {
+        val renderer = HitboxRenderer::class.java
+        val forward = renderer.getDeclaredField("fwdZ").apply { isAccessible = true }
+        val scale = renderer.getDeclaredField("ribbonScale").apply { isAccessible = true }
+        val savedScale = scale.getDouble(null)
+        try {
+            forward.setDouble(null, 1.0)
+            scale.setDouble(null, 0.01)
+            fog(0f, Float.MAX_VALUE, Float.MAX_VALUE)
+            val box = drawBox({ _, _, _ -> 0.0 }, -0.5, -0.5, 4.0, 0.5, 0.5, 5.0)
+            assertEquals(4.0f, box.minOf { it.z })
+            val ray = drawRay({ _, _, _ -> 0.0 }, -0.5, 0.0, 4.0, 0.5, 0.0, 4.0, 1.0f)
+            assertEquals((4.0 * HitboxRenderer.VIEW_OFFSET_SCALE).toFloat(), ray.minOf { it.z })
+        } finally {
+            forward.setDouble(null, 0.0)
+            scale.setDouble(null, savedScale)
+        }
+    }
+    //?}
+
+    //? if >=1.21.8 {
+    @Test
+    fun `screen axes stay perpendicular when nausea skews the projection`() {
+        fun field(name: String) = HitboxRenderer::class.java.getDeclaredField(name).apply { isAccessible = true }
+        fun axis(name: String) = listOf("X", "Y", "Z").map { field(name + it).getDouble(null) }
+        fun dot(a: List<Double>, b: List<Double>) = a.zip(b).sumOf { (x, y) -> x * y }
+        listOf("fwdX" to 0.0, "fwdY" to 0.6, "fwdZ" to 0.8).forEach { (name, value) -> field(name).setDouble(null, value) }
+        HitboxRenderer.setRight(0.9, 0.3, 0.1)
+        val axes = listOf(axis("fwd"), axis("right"), axis("down"))
+        for (i in 0..2) for (j in 0..2) assertEquals(if (i == j) 1.0 else 0.0, dot(axes[i], axes[j]), 1.0e-9)
+    }
+
+    @Test
+    fun `fog fades each blend mode to the color that changes nothing`() {
+        try {
+            HitboxFog.capture(0.5f, 0.6f, 0.7f, 1f, 0f, 4f, Float.MAX_VALUE, Float.MAX_VALUE)
+            val argb = 0x80336699.toInt()
+            assertEquals(0x808099B3.toInt(), HitboxFog.apply(4.0, 0.0, argb))
+            assertEquals(0x80000000.toInt(), HitboxFog.apply(4.0, 0.0, argb, HitboxConfig.BLEND_ADDITIVE))
+            assertEquals(0x80000000.toInt(), HitboxFog.apply(4.0, 0.0, argb, HitboxConfig.BLEND_SUBTRACT))
+            assertEquals(0x80FFFFFF.toInt(), HitboxFog.apply(4.0, 0.0, argb, HitboxConfig.BLEND_MULTIPLY))
+        } finally {
+            HitboxFog.capture(0f, 0f, 0f, 0f, Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE)
         }
     }
     //?}

@@ -64,7 +64,7 @@ repositories {
     }
 
     mavenLocal()
-    maven("https://maven-central.storage-download.googleapis.com/maven2/")
+    mavenCentral()
     google()
     maven("https://maven.ornithemc.net/releases") { name = "OrnitheMC" }
     maven("https://repo.polyfrost.org/releases") { name = "Polyfrost Releases" }
@@ -107,6 +107,12 @@ dependencies {
     }
 
     modCompileOnly("com.terraformersmc:modmenu:$modmenuVersion") { isTransitive = false }
+    sc.properties.getOrNull<String>("deps.iris")?.let {
+        modCompileOnly("maven.modrinth:iris:$it") { isTransitive = false }
+    }
+    sc.properties.getOrNull<String>("deps.cera")?.let {
+        modCompileOnly("maven.modrinth:cera:$it") { isTransitive = false }
+    }
 
     testImplementation("org.junit.jupiter:junit-jupiter:${sc.properties.get<String>("deps.junit")}")
     testImplementation("net.fabricmc:fabric-loader-junit:$loaderversion")

@@ -16,11 +16,20 @@ import net.minecraft.world.entity.projectile.Projectile
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow
 import net.minecraft.world.entity.projectile.hurtingprojectile.Fireball
 import net.minecraft.world.entity.projectile.hurtingprojectile.WitherSkull
+import net.minecraft.world.entity.projectile.hurtingprojectile.windcharge.AbstractWindCharge
+import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEgg
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl
 //?} else {
 /*import net.minecraft.world.entity.projectile.AbstractArrow
 import net.minecraft.world.entity.projectile.Fireball
 import net.minecraft.world.entity.projectile.WitherSkull
+import net.minecraft.world.entity.projectile.Snowball
+import net.minecraft.world.entity.projectile.ThrownEgg
+import net.minecraft.world.entity.projectile.ThrownEnderpearl
 *///?}
+//? if >1.8.9 && <1.21.11
+//import net.minecraft.world.entity.projectile.windcharge.AbstractWindCharge
 import java.util.concurrent.ConcurrentHashMap
 
 private const val HIGH = 0
@@ -46,11 +55,19 @@ enum class HitboxCategory(
     ARROW("Arrow", { it is AbstractArrow }, HIGH),
     FIREBALL("Fireball", { it is Fireball }, HIGH),
     WITHER_SKULL("Wither Skull", { it is WitherSkull }, HIGH),
+    ENDER_PEARL("Ender Pearl", { it is ThrownEnderpearl }, HIGH),
+    SNOWBALL_EGG("Snowball & Egg", { it is Snowball || it is ThrownEgg }, HIGH),
+    //? if >1.8.9 {
+    WIND_CHARGE("Wind Charge", { it is AbstractWindCharge }, HIGH),
+    //?} else
+    //WIND_CHARGE("Wind Charge", { false }),
     FRAMES("Frames", { it is HangingEntity }),
     ARMOR_STAND("Armor Stand", { it is ArmorStand }),
     ITEM("Item", { it is ItemEntity }),
-    //? if >1.8.9
+    //? if >1.8.9 {
     END_CRYSTAL("End Crystal", { it is EndCrystal }),
+    //?} else
+    //END_CRYSTAL("End Crystal", { false }),
     XP("XP", { it is ExperienceOrb });
 
     companion object {
@@ -78,8 +95,15 @@ enum class HitboxCategory(
             return DEFAULT
         }
 
-        fun effective(matched: HitboxConfig): HitboxConfig =
-            if (matched.override) matched else DEFAULT.config
+        // Pearls, snowballs, eggs and wind charges inherit Projectile settings so a Projectile override still covers them
+        fun inheritsProjectile(cfg: HitboxConfig): Boolean =
+            cfg === ENDER_PEARL.config || cfg === SNOWBALL_EGG.config || cfg === WIND_CHARGE.config
+
+        fun effective(matched: HitboxConfig): HitboxConfig = when {
+            matched.override -> matched
+            PROJECTILE.config.override && inheritsProjectile(matched) -> PROJECTILE.config
+            else -> DEFAULT.config
+        }
 
         fun anyHolding(): Boolean {
             for (category in all) if (effective(category.config).showCondition == HitboxConfig.HOLDING) return true

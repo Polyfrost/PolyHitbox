@@ -199,7 +199,8 @@ object ModConfig : Config(
 
         val showCondition = radio(
             "${key}_showCondition", "Show Condition",
-            "When to draw this hitbox. \"Toggled\" is switched on and off with the toggle keybind.",
+            "When to draw this hitbox. \"Toggled\" is switched on and off with the toggle keybind. " +
+                "\"Held\" shows it while you hold one of the Held Items in the General section.",
             { cfg().showCondition }, { cfg().showCondition = it },
             arrayOf("Always", "Toggled", "Hovered", "Never", "Held"), tab, sub,
         )

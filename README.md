@@ -21,6 +21,7 @@ PolyHitbox replaces Minecraft's hitboxes with ones you can style, down to which 
 ### When they show
 
 - Always, only for the entity under your crosshair, or toggled with a keybind
+- Only while you hold items you choose
 - Hidden together with the HUD when you press F1
 - Hide the hitboxes of arrows stuck in blocks
 

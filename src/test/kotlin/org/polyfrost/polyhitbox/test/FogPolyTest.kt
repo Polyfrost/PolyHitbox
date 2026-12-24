@@ -312,6 +312,49 @@ class FogPolyTest {
     }
 
     @Test
+    fun `a block in front only stops the pull where it covers the shape`() {
+        val names = listOf("fwdX", "fwdY", "fwdZ", "rightX", "rightY", "rightZ", "downX", "downY", "downZ", "ribbonScale")
+        val fields = names.map { HitboxRenderer::class.java.getDeclaredField(it).apply { isAccessible = true } }
+        val saved = fields.map { it.getDouble(null) }
+        try {
+            fields.zip(listOf(0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0e-3)).forEach { (field, value) -> field.setDouble(null, value) }
+            fog(0f, Float.MAX_VALUE, Float.MAX_VALUE)
+            for (flat in listOf(false, true)) for (sides in listOf(false, true)) {
+                val hitbox = HitboxRenderer.Drawn().apply {
+                    config = HitboxConfig().also {
+                        it.flat = flat
+                        it.showSide = sides
+                        it.showOutline = !sides
+                        it.showEyeHeight = false
+                        it.showViewRay = false
+                    }
+                    sideArgb = argb
+                    outlineArgb = argb
+                    minX = -0.3
+                    minY = -1.6
+                    minZ = 10.0
+                    maxX = 0.3
+                    maxY = 0.2
+                    maxZ = 10.6
+                    clamps = true
+                    clampInvTarget = 1.0 / 9.5
+                    clampInvFar = 1.0 / 10.6
+                    clampSquash = 1.0
+                }
+                fun depths() = draw({ _, _, _ -> 0.0 }) { vc -> for (pass in 1..2) HitboxRenderer.drawEntity(vc, hitbox, pass) }
+                assertTrue(depths().all { it.z < 9.6f }, "open, flat=$flat sides=$sides")
+                hitbox.addBlocker(doubleArrayOf(-0.5, -1.6, 9.0), doubleArrayOf(0.5, -1.1, 9.9))
+                val drawn = depths()
+                assertTrue(drawn.filter { it.y < -1.3f }.all { it.z > 9.6f }, "behind the step, flat=$flat sides=$sides")
+                val above = drawn.filter { it.y > -0.7f }
+                assertTrue(above.isNotEmpty() && above.all { it.z < 9.6f }, "above the step, flat=$flat sides=$sides")
+            }
+        } finally {
+            fields.zip(saved).forEach { (field, value) -> field.setDouble(null, value) }
+        }
+    }
+
+    @Test
     fun `lines apply vanilla view offset z-layering while sides do not`() {
         val renderer = HitboxRenderer::class.java
         val forward = renderer.getDeclaredField("fwdZ").apply { isAccessible = true }

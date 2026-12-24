@@ -181,20 +181,21 @@ class FogPolyTest {
     ): List<Drawn> {
         val positions = ArrayList<FloatArray>()
         val drawn = ArrayList<Drawn>()
-        lateinit var vc: VertexConsumer
-        vc = Proxy.newProxyInstance(
+        val vc = Proxy.newProxyInstance(
             VertexConsumer::class.java.classLoader,
             arrayOf(VertexConsumer::class.java),
-            InvocationHandler { _, method, args ->
+            InvocationHandler { proxy, method, args ->
                 when {
                     method.name == "addVertex" && args.size == 3 -> positions.add(FloatArray(3) { args[it] as Float })
+
                     method.name == "setColor" && args.size == 1 -> {
                         val p = positions.removeAt(positions.size - 1)
                         drawn.add(Drawn(p[0], p[1], p[2], args[0] as Int))
                     }
+
                     else -> error("Unexpected ${method.name}")
                 }
-                vc
+                proxy
             },
         ) as VertexConsumer
         render(vc)
@@ -320,14 +321,14 @@ class FogPolyTest {
             fields.zip(listOf(0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0e-3)).forEach { (field, value) -> field.setDouble(null, value) }
             fog(0f, Float.MAX_VALUE, Float.MAX_VALUE)
             for (flat in listOf(false, true)) for (sides in listOf(false, true)) {
-                val hitbox = HitboxRenderer.Drawn().apply {
-                    config = HitboxConfig().also {
-                        it.flat = flat
-                        it.showSide = sides
-                        it.showOutline = !sides
-                        it.showEyeHeight = false
-                        it.showViewRay = false
-                    }
+                val config = HitboxConfig().also {
+                    it.flat = flat
+                    it.showSide = sides
+                    it.showOutline = !sides
+                    it.showEyeHeight = false
+                    it.showViewRay = false
+                }
+                val hitbox = HitboxRenderer.Drawn(config).apply {
                     sideArgb = argb
                     outlineArgb = argb
                     minX = -0.3

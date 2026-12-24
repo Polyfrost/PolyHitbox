@@ -39,16 +39,21 @@ import org.lwjgl.opengl.GL11
 import org.lwjgl.opengl.GL14
 import org.lwjgl.opengl.GL20
 *///?} else {
-/*import net.minecraft.client.render.platform.GlStateManager
+/*import com.mojang.blaze3d.platform.GlStateManager
 import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL11
 import org.lwjgl.opengl.GL14
 import org.lwjgl.opengl.GL20
 *///?}
+import kotlin.math.max
 
 internal object HitboxBlend {
+    // an Int instead of null, since fade runs per vertex and Int? would box
+    private const val NO_NEUTRAL = -1
+
     fun fade(argb: Int, mode: Int): Int {
-        val neutral = neutral(mode) ?: return argb
+        val neutral = neutral(mode)
+        if (neutral == NO_NEUTRAL) return argb
         val opacity = argb ushr 24
         if (opacity == 255) return argb
         val red = fade(argb ushr 16 and 0xFF, neutral, opacity)
@@ -57,27 +62,34 @@ internal object HitboxBlend {
         return (opacity shl 24) or (red shl 16) or (green shl 8) or blue
     }
 
-    private fun neutral(mode: Int): Int? = when (mode) {
+    private fun neutral(mode: Int): Int = when (mode) {
         HitboxConfig.BLEND_MULTIPLY, HitboxConfig.BLEND_DARKEN -> 255
         HitboxConfig.BLEND_SCREEN, HitboxConfig.BLEND_INVERT, HitboxConfig.BLEND_LIGHTEN -> 0
-        else -> null
+        else -> NO_NEUTRAL
     }
 
     // Fog has to fade a blended hitbox to the color that leaves the world behind it unchanged
-    fun fogNeutral(mode: Int): Float = (neutral(mode) ?: 0) / 255f
+    fun fogNeutral(mode: Int): Float = max(neutral(mode), 0) / 255f
 
     private fun fade(channel: Int, neutral: Int, opacity: Int): Int = (channel * opacity + neutral * (255 - opacity) + 127) / 255
 
     //? if >=1.21.11 {
     fun function(mode: Int): BlendFunction = when (mode) {
         HitboxConfig.BLEND_ADDITIVE -> BlendFunction(SrcFactor.SRC_ALPHA, DstFactor.ONE, SrcFactor.ONE, DstFactor.ONE_MINUS_SRC_ALPHA)
+
         HitboxConfig.BLEND_MULTIPLY -> BlendFunction(SrcFactor.ZERO, DstFactor.SRC_COLOR, SrcFactor.ZERO, DstFactor.ONE)
+
         HitboxConfig.BLEND_SCREEN -> BlendFunction(SrcFactor.ONE, DstFactor.ONE_MINUS_SRC_COLOR, SrcFactor.ONE, DstFactor.ONE_MINUS_SRC_ALPHA)
+
         HitboxConfig.BLEND_INVERT -> BlendFunction(SrcFactor.ONE_MINUS_DST_COLOR, DstFactor.ONE_MINUS_SRC_COLOR, SrcFactor.ZERO, DstFactor.ONE)
+
         //? if >=26.2 {
         HitboxConfig.BLEND_SUBTRACT -> BlendFunction(SrcFactor.SRC_ALPHA, DstFactor.ONE, BlendOp.REVERSE_SUBTRACT, SrcFactor.ZERO, DstFactor.ONE, BlendOp.ADD)
+
         HitboxConfig.BLEND_DARKEN -> BlendFunction(SrcFactor.ONE, DstFactor.ONE, BlendOp.MIN, SrcFactor.ZERO, DstFactor.ONE, BlendOp.ADD)
+
         HitboxConfig.BLEND_LIGHTEN -> BlendFunction(SrcFactor.ONE, DstFactor.ONE, BlendOp.MAX, SrcFactor.ZERO, DstFactor.ONE, BlendOp.ADD)
+
         //?} else {
         /*HitboxConfig.BLEND_SUBTRACT -> BlendFunction(SrcFactor.SRC_ALPHA, DstFactor.ONE, SrcFactor.ZERO, DstFactor.ONE)
         HitboxConfig.BLEND_DARKEN, HitboxConfig.BLEND_LIGHTEN -> BlendFunction(SrcFactor.ONE, DstFactor.ONE, SrcFactor.ZERO, DstFactor.ONE)

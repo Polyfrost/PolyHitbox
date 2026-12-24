@@ -1,0 +1,35 @@
+public abstract interface class org/polyfrost/polyhitbox/api/HitboxColorContext {
+	public abstract fun getElement ()Lorg/polyfrost/polyhitbox/api/HitboxElement;
+	public abstract fun getEntity ()Lnet/minecraft/world/entity/Entity;
+	public abstract fun has (Lorg/polyfrost/polyhitbox/api/HitboxCondition;)Z
+}
+
+public abstract interface class org/polyfrost/polyhitbox/api/HitboxColorProvider {
+	public abstract fun color (Lorg/polyfrost/polyhitbox/api/HitboxColorContext;I)I
+}
+
+public final class org/polyfrost/polyhitbox/api/HitboxColors {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/polyhitbox/api/HitboxColors;
+	public static final fun register (Lorg/polyfrost/polyhitbox/api/HitboxColorProvider;)V
+	public static final fun unregister (Lorg/polyfrost/polyhitbox/api/HitboxColorProvider;)V
+}
+
+public final class org/polyfrost/polyhitbox/api/HitboxCondition : java/lang/Enum {
+	public static final field HOVERED Lorg/polyfrost/polyhitbox/api/HitboxCondition;
+	public static final field IFRAME Lorg/polyfrost/polyhitbox/api/HitboxCondition;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lorg/polyfrost/polyhitbox/api/HitboxCondition;
+	public static fun values ()[Lorg/polyfrost/polyhitbox/api/HitboxCondition;
+}
+
+public final class org/polyfrost/polyhitbox/api/HitboxElement : java/lang/Enum {
+	public static final field EYE_HEIGHT Lorg/polyfrost/polyhitbox/api/HitboxElement;
+	public static final field OUTLINE Lorg/polyfrost/polyhitbox/api/HitboxElement;
+	public static final field SIDE Lorg/polyfrost/polyhitbox/api/HitboxElement;
+	public static final field VIEW_RAY Lorg/polyfrost/polyhitbox/api/HitboxElement;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lorg/polyfrost/polyhitbox/api/HitboxElement;
+	public static fun values ()[Lorg/polyfrost/polyhitbox/api/HitboxElement;
+}
+

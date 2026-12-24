@@ -18,6 +18,8 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 //? if <1.21.10
 //import net.minecraft.world.entity.Entity;
+//? if = 1.21.11
+//import org.jspecify.annotations.Nullable;
 import org.polyfrost.polyhitbox.render.HitboxRenderer;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -31,8 +33,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(LevelRenderer.class)
 public class HitboxRenderMixin {
     @Inject(
-        method = "submitFeatures(Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lnet/minecraft/client/renderer/SubmitNodeCollector;Z)V",
-        at = @At("TAIL")
+            method = "submitFeatures(Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lnet/minecraft/client/renderer/SubmitNodeCollector;Z)V",
+            at = @At("TAIL")
     )
     private void polyhitbox$submit(LevelRenderState levelRenderState, SubmitNodeCollector collector, boolean renderOutline, CallbackInfo ci) {
         HitboxRenderer.INSTANCE.submitHitboxes(levelRenderState.cameraRenderState, collector);
@@ -45,11 +47,11 @@ public class HitboxRenderMixin {
     }
 
     @Inject(
-        method = "executeOit",
-        //? if >=26.4 {
-        at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/pipeline/RenderPipelines;OIT_COMPOSITE:Lcom/mojang/blaze3d/pipeline/RenderPipeline;")
-        //?} else
-        //at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/RenderPipelines;OIT_COMPOSITE:Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;")
+            method = "executeOit",
+            //? if >=26.4 {
+            at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/pipeline/RenderPipelines;OIT_COMPOSITE:Lcom/mojang/blaze3d/pipeline/RenderPipeline;")
+            //?} else
+            //at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/RenderPipelines;OIT_COMPOSITE:Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;")
     )
     private void polyhitbox$drawBlendsBehind(CallbackInfo ci, @Local RenderPass pass) {
         HitboxRenderer.INSTANCE.drawBlendsBehind(pass);
@@ -75,7 +77,7 @@ public class HitboxRenderMixin {
 /*@Mixin(LevelRenderer.class)
 public class HitboxRenderMixin {
     // the main pass lambda that renders gizmos doesn't capture the frustum
-    @Unique private Frustum polyhitbox$frustum;
+    @Unique @Nullable private Frustum polyhitbox$frustum;
 
     @Inject(method = "addMainPass", at = @At("HEAD"))
     private void polyhitbox$captureFrustum(CallbackInfo ci, @Local(argsOnly = true) Frustum frustum) {

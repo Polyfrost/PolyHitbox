@@ -76,16 +76,27 @@ class HitboxConfig {
     var viewRayThickness = 1f
 
     @JvmField var sideArgb = 0
+
     @JvmField var sideHoverArgb = 0
+
     @JvmField var sideIframeArgb = 0
+
     @JvmField var outlineArgb = 0
+
     @JvmField var outlineHoverArgb = 0
+
     @JvmField var outlineIframeArgb = 0
+
     @JvmField var eyeHeightArgb = 0
+
     @JvmField var eyeHeightHoverArgb = 0
+
     @JvmField var eyeHeightIframeArgb = 0
+
     @JvmField var viewRayArgb = 0
+
     @JvmField var viewRayHoverArgb = 0
+
     @JvmField var viewRayIframeArgb = 0
 
     fun copyVisualsFrom(other: HitboxConfig) {

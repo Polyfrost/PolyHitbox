@@ -63,7 +63,8 @@ object HitboxFog {
         else -> stepCuts(start)
     }
 
-    fun beginFrame() {}
+    // FogCaptureMixin already receives the fog as vanilla uploads it
+    fun beginFrame() = Unit
 
     fun distanceA(x: Double, y: Double, z: Double): Double = spherical(x, y, z)
 
@@ -135,7 +136,7 @@ object HitboxFog {
     }
     *///?} else {
     /*// GL fog stays enabled on 1.8.9
-    fun beginFrame() {}
+    fun beginFrame() = Unit
 
     fun distanceA(x: Double, y: Double, z: Double): Double = 0.0
 

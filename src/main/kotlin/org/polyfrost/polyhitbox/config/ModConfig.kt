@@ -131,71 +131,106 @@ object ModConfig : Config(
     override fun makeTree(): Tree {
         val tree = Tree.tree(id)
         holdingProps.clear()
+        val enableProp = addGeneral(tree)
         for (category in HitboxCategory.entries) {
-            addCategory(tree, category)
+            addCategory(tree, category, enableProp.takeIf { category == HitboxCategory.DEFAULT })
         }
         tree.addMetadata("preview", HitboxPreview)
         tree.addMetadata("previewHeight", 240)
         return tree
     }
 
-    private fun addCategory(root: Tree, category: HitboxCategory) {
+    private fun addGeneral(root: Tree): Property<Boolean> {
+        val tab = "General"
+        val sub = "General"
+        val enableProp = switch("enabled", "Enabled", "Enable hitbox rendering.", { enabled }, { enabled = it }, tab, sub)
+        val hideInF1Prop = switch(
+            "hideInF1", "Hide with HUD (F1)",
+            "Hide hitboxes while the HUD is hidden with F1.",
+            { hideInF1 }, { hideInF1 = it }, tab, sub,
+        )
+        val thinWithDistanceProp = switch(
+            "thinWithDistance", "Thinner Lines Far Away",
+            "Lines get thinner the farther away the hitbox is. When off, lines keep the same width on screen.",
+            { thinWithDistance }, { thinWithDistance = it }, tab, sub,
+        )
+        val toggleKeybindProp = keybind(
+            "toggleKeybind", "Toggle Keybind",
+            "Switches the hitboxes using the \"Toggled\" show condition on and off, " +
+                "and hides and shows the ones using \"Always\", like vanilla F3+B.",
+            { toggleKeybind }, { toggleKeybind = it }, defaultToggleKeybind(), tab, sub,
+        )
+        val retainToggleProp = switch(
+            "retainToggle", "Retain Toggle State",
+            "Remember whether \"Toggled\" hitboxes are on across game restarts, instead of starting every session with them off.",
+            { retainToggle }, { retainToggle = it }, tab, sub,
+        )
+        // Stored so the toggle can survive a restart
+        val toggledProp = switch("toggled", "Toggled", "", { toggled }, { toggled = it }, tab, sub)
+            .also { it.addMetadata("hidden", true) }
+        val holdingItemsProp = itemList(
+            "holdingItems", "Held Items",
+            "Items that show hitboxes while held.",
+            { holdingItems }, { holdingItems = it }, tab, sub,
+        )
+        //? if >1.8.9 {
+        val offhandProp = switch(
+            "includeOffhand", "Include Offhand", "Also count the item in your offhand.",
+            { includeOffhand }, { includeOffhand = it }, tab, sub,
+        )
+        //?}
+        val keepShowingProp = sliderFloat(
+            "keepShowingFor", "Keep Showing For",
+            "Seconds hitboxes stay after you switch items.",
+            { keepShowingFor }, { keepShowingFor = it }, 0f, 10f, 0.5f, tab, sub,
+        )
+
+        root.put(enableProp)
+        root.put(hideInF1Prop)
+        root.put(thinWithDistanceProp)
+        //? if = 1.8.9 {
+        /*val accurateHitboxesProp = switch(
+            "accurateHitboxes", "Accurate Hitboxes",
+            "Draw the hitbox at the size attacks actually register against. ",
+            { accurateHitboxes }, { accurateHitboxes = it }, tab, sub,
+        )
+        root.put(accurateHitboxesProp)
+        accurateHitboxesProp.addDisplayCondition(enableProp, true)
+        *///?}
+        root.put(toggleKeybindProp)
+        root.put(retainToggleProp)
+        root.put(toggledProp)
+        holdingProps += holdingItemsProp
+        //? if >1.8.9
+        holdingProps += offhandProp
+        holdingProps += keepShowingProp
+        holdingProps.forEach { root.put(it) }
+
+        for (prop in listOf(hideInF1Prop, thinWithDistanceProp, toggleKeybindProp, retainToggleProp)) {
+            prop.addDisplayCondition(enableProp, true)
+        }
+        for (prop in holdingProps) {
+            prop.addDisplayCondition(enableProp, true)
+            prop.addDisplayCondition(Supplier { shown(HitboxCategory.anyHolding()) })
+        }
+        return enableProp
+    }
+
+    // enableProp is only passed for the General category, whose settings it hides
+    private fun addCategory(root: Tree, category: HitboxCategory, enableProp: Property<Boolean>?) {
         // Separator must not be a dot because the JSON serializer treats it as a nested path
         // so the saved value never maps back onto the property and every field resets
         val key = category.name
         val tab = "General"
         val cfg = { category.config }
         val isDefault = category == HitboxCategory.DEFAULT
-        val globalSub = "General"
         val sub = "Hitboxes"
         val tree = Tree(key, category.displayName, null, null).also {
             it.addMetadata("category", tab)
             it.addMetadata("subcategory", sub)
         }
 
-        val enableProp: Property<Boolean>? = if (isDefault) {
-            switch("enabled", "Enabled", "Enable hitbox rendering.", { enabled }, { enabled = it }, tab, globalSub)
-        } else {
-            null
-        }
-        val overrideProp: Property<Boolean>? = if (isDefault) {
-            null
-        } else {
-            val parent = if (HitboxCategory.inheritsProjectile(category.config)) "Projectile" else "General"
-            Properties.functional(
-                Supplier { cfg().override }, Consumer { cfg().override = it },
-                "${key}_override", "Override $parent",
-                if (parent == "Projectile") {
-                    "Use these settings for ${category.displayName} instead of the Projectile ones, or the General ones if Projectile doesn't override General."
-                } else {
-                    "Use these settings for ${category.displayName} instead of the General ones."
-                },
-                Boolean::class.javaPrimitiveType!!,
-            ).also {
-                it.addMetadata("category", tab)
-                it.addMetadata("subcategory", sub)
-            }
-        }
-
-        val hideInF1Prop: Property<Boolean>? = if (isDefault) {
-            switch(
-                "hideInF1", "Hide with HUD (F1)",
-                "Hide hitboxes while the HUD is hidden with F1.",
-                { hideInF1 }, { hideInF1 = it }, tab, globalSub,
-            )
-        } else {
-            null
-        }
-
-        val thinWithDistanceProp: Property<Boolean>? = if (isDefault) {
-            switch(
-                "thinWithDistance", "Thinner Lines Far Away",
-                "Lines get thinner the farther away the hitbox is. When off, lines keep the same width on screen.",
-                { thinWithDistance }, { thinWithDistance = it }, tab, globalSub,
-            )
-        } else {
-            null
-        }
+        val overrideProp = if (isDefault) null else overrideSwitch(category, tab, sub)
 
         val showCondition = radio(
             "${key}_showCondition", "Show Condition",
@@ -209,62 +244,6 @@ object ModConfig : Config(
                 "${key}_showGrounded", "Show Grounded Arrows",
                 "Draw hitboxes for arrows stuck in blocks.",
                 { cfg().showGrounded }, { cfg().showGrounded = it }, tab, sub,
-            )
-        } else {
-            null
-        }
-        val toggleKeybindProp: Property<OneConfigKeybind>? = if (isDefault) {
-            keybind(
-                "toggleKeybind", "Toggle Keybind",
-                "Switches the hitboxes using the \"Toggled\" show condition on and off, " +
-                    "and hides and shows the ones using \"Always\", like vanilla F3+B.",
-                { toggleKeybind }, { toggleKeybind = it }, defaultToggleKeybind(), tab, globalSub,
-            )
-        } else {
-            null
-        }
-        val retainToggleProp: Property<Boolean>? = if (isDefault) {
-            switch(
-                "retainToggle", "Retain Toggle State",
-                "Remember whether \"Toggled\" hitboxes are on across game restarts, instead of starting every session with them off.",
-                { retainToggle }, { retainToggle = it }, tab, globalSub,
-            )
-        } else {
-            null
-        }
-        // Stored so the toggle can survive a restart
-        val toggledProp: Property<Boolean>? = if (isDefault) {
-            switch("toggled", "Toggled", "", { toggled }, { toggled = it }, tab, globalSub)
-                .also { it.addMetadata("hidden", true) }
-        } else {
-            null
-        }
-        val holdingItemsProp: Property<List<String>>? = if (isDefault) {
-            itemList(
-                "holdingItems", "Held Items",
-                "Items that show hitboxes while held.",
-                { holdingItems }, { holdingItems = it }, tab, globalSub,
-            )
-        } else {
-            null
-        }
-        //? if >1.8.9 {
-        val offhandProp: Property<Boolean>? = if (isDefault) {
-            switch(
-                "includeOffhand", "Include Offhand", "Also count the item in your offhand.",
-                { includeOffhand }, { includeOffhand = it }, tab, globalSub,
-            )
-        } else {
-            null
-        }
-        //?} else {
-        /*val offhandProp: Property<Boolean>? = null
-        *///?}
-        val keepShowingProp: Property<Float>? = if (isDefault) {
-            sliderFloat(
-                "keepShowingFor", "Keep Showing For",
-                "Seconds hitboxes stay after you switch items.",
-                { keepShowingFor }, { keepShowingFor = it }, 0f, 10f, 0.5f, tab, globalSub,
             )
         } else {
             null
@@ -363,27 +342,6 @@ object ModConfig : Config(
         )
         cardParts.forEach { it.addMetadata("hidden", true) }
 
-
-        enableProp?.let { root.put(it) }
-        hideInF1Prop?.let { root.put(it) }
-        thinWithDistanceProp?.let { root.put(it) }
-        //? if = 1.8.9 {
-        /*if (enableProp != null) {
-            val accurateHitboxesProp = switch(
-                "accurateHitboxes", "Accurate Hitboxes",
-                "Draw the hitbox at the size attacks actually register against. ",
-                { accurateHitboxes }, { accurateHitboxes = it }, tab, globalSub,
-            )
-            root.put(accurateHitboxesProp)
-            accurateHitboxesProp.addDisplayCondition(enableProp, true)
-        }
-        *///?}
-        toggleKeybindProp?.let { root.put(it) }
-        retainToggleProp?.let { root.put(it) }
-        toggledProp?.let { root.put(it) }
-        holdingItemsProp?.let { root.put(it) }
-        offhandProp?.let { root.put(it) }
-        keepShowingProp?.let { root.put(it) }
         root.put(tree)
         overrideProp?.let { tree.put(it) }
         tree.put(showCondition)
@@ -397,31 +355,40 @@ object ModConfig : Config(
         showGroundedProp?.let { tree.put(it) }
         cardParts.forEach { tree.put(it) }
 
-        val toggles = listOfNotNull(toggleKeybindProp, retainToggleProp)
-        val holdings = listOfNotNull(holdingItemsProp, offhandProp, keepShowingProp)
-        holdingProps.addAll(holdings)
         if (enableProp != null) {
-            hideInF1Prop?.addDisplayCondition(enableProp, true)
-            thinWithDistanceProp?.addDisplayCondition(enableProp, true)
             showCondition.addDisplayCondition(enableProp, true)
-            toggles.forEach { it.addDisplayCondition(enableProp, true) }
-            holdings.forEach { it.addDisplayCondition(enableProp, true) }
             visuals.forEach { it.addDisplayCondition(enableProp, true) }
         }
         overrideProp?.let { p ->
             showCondition.addDisplayCondition(p, false)
             visuals.forEach { it.addDisplayCondition(p, false) }
         }
-        holdings.forEach { p -> p.addDisplayCondition(Supplier { shown(HitboxCategory.anyHolding()) }) }
         showCondition.addCallback(Predicate<Int> { revaluateHoldingProps(); false })
         overrideProp?.addCallback(Predicate<Boolean> { revaluateHoldingProps(); false })
         dashFactor.addDisplayCondition(Supplier { shown(cfg().lineMode == HitboxConfig.DASHED) })
         lineStyle.addCallback(Predicate<Int> { dashFactor.revaluateDisplay(); false })
         val flatOptions = listOf(flatShape, flatKeepOnScreen)
         flatOptions.forEach { it.addDisplayCondition(Supplier { shown(cfg().flat) }) }
-        flat.addCallback(Predicate<Boolean> { flatOptions.forEach { it.revaluateDisplay() }; false })
+        flat.addCallback(Predicate<Boolean> { flatOptions.forEach { option -> option.revaluateDisplay() }; false })
         //? if = 1.8.9
         //if (category == HitboxCategory.END_CRYSTAL || category == HitboxCategory.WIND_CHARGE) tree.onAllProps { _, p -> p.addDisplayCondition(Supplier { Display.HIDDEN }) }
+    }
+
+    private fun overrideSwitch(category: HitboxCategory, tab: String, sub: String): Property<Boolean> {
+        val parent = if (HitboxCategory.inheritsProjectile(category.config)) "Projectile" else "General"
+        return Properties.functional(
+            Supplier { category.config.override }, Consumer { category.config.override = it },
+            "${category.name}_override", "Override $parent",
+            if (parent == "Projectile") {
+                "Use these settings for ${category.displayName} instead of the Projectile ones, or the General ones if Projectile doesn't override General."
+            } else {
+                "Use these settings for ${category.displayName} instead of the General ones."
+            },
+            Boolean::class.java,
+        ).also {
+            it.addMetadata("category", tab)
+            it.addMetadata("subcategory", sub)
+        }
     }
 
     private fun revaluateDisplays(tree: Tree) {
@@ -465,6 +432,7 @@ object ModConfig : Config(
         return p
     }
 
+    // A class literal can't carry the element type
     @Suppress("UNCHECKED_CAST")
     private fun itemList(
         id: String, title: String, desc: String,

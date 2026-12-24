@@ -38,7 +38,7 @@ public class BlockCacheMixin {
 //?} else {
 /*@Mixin(Level.class)
 public class BlockCacheMixin {
-    @Inject(method = "setBlockState(Lnet/minecraft/core/BlockPos;Lnet/minecraft/block/state/BlockState;I)Z", at = @At("HEAD"))
+    @Inject(method = "setBlockState(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z", at = @At("HEAD"))
     private void polyhitbox$blockChanged(CallbackInfoReturnable<Boolean> cir) {
         if ((Object) this instanceof ClientLevel) HitboxRenderer.onBlocksChanged();
     }

@@ -15,8 +15,10 @@ import net.minecraft.client.input.KeyEvent;
 import org.polyfrost.polyhitbox.config.ModConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+//? if >1.8.9 {
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+//?}
 
 // The vanilla hitbox state is left exactly as the player set it while PolyHitbox is enabled
 // so the vanilla bind must not flip it either, and PolyHitbox brings its own toggle instead
@@ -27,9 +29,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class VanillaHitboxKeyMixin {
     @Inject(method = "handleDebugKeys(Lnet/minecraft/client/input/KeyEvent;)Z", at = @At("HEAD"), cancellable = true)
     private void polyhitbox$suppressVanillaToggle(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
-        if (ModConfig.INSTANCE.getEnabled() && Minecraft.getInstance().options.keyDebugShowHitboxes.matches(event)) {
-            cir.setReturnValue(true);
-        }
+        if (ModConfig.INSTANCE.getEnabled() && Minecraft.getInstance().options.keyDebugShowHitboxes.matches(event)) cir.setReturnValue(true);
     }
 }
 //?} elif >1.8.9 {
@@ -37,9 +37,7 @@ public class VanillaHitboxKeyMixin {
 public class VanillaHitboxKeyMixin {
     @Inject(method = "handleDebugKeys(I)Z", at = @At("HEAD"), cancellable = true)
     private void polyhitbox$suppressVanillaToggle(int key, CallbackInfoReturnable<Boolean> cir) {
-        if (ModConfig.INSTANCE.getEnabled() && key == GLFW.GLFW_KEY_B) {
-            cir.setReturnValue(true);
-        }
+        if (ModConfig.INSTANCE.getEnabled() && key == GLFW.GLFW_KEY_B) cir.setReturnValue(true);
     }
 }*/
 //?} else {

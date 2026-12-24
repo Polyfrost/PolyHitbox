@@ -41,5 +41,12 @@
     },
     "breaks": {
         "combat-hitboxes": "*"
+    },
+    "custom": {
+        "modmenu": {
+            "links": {
+                "modmenu.discord": "https://discord.gg/polyfrost"
+            }
+        }
     }
 }

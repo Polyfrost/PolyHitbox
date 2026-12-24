@@ -22,9 +22,11 @@ object ModConfig : Config(
     "PolyHitbox",
     Config.Category.COMBAT,
 ) {
-    private const val THICKNESS_MIN = 0.5f
+    // One framebuffer pixel; narrower lines can miss every pixel and drop out
+    private const val THICKNESS_MIN = 1f / HitboxConfig.VANILLA_WIDTH
     private const val THICKNESS_MAX = 3f
-    private const val THICKNESS_STEP = 0.25f
+    private const val THICKNESS_STEP = 0.05f
+    private const val LEGACY_THICKNESS_STEP = 0.25f
     private const val THICKNESS_DESC = "Line width, as a multiple of vanilla's 2.5 pixel lines."
 
     var enabled = false
@@ -115,7 +117,7 @@ object ModConfig : Config(
     private fun legacyThickness(saved: Tree, key: String, current: Float): Float {
         val legacy = (saved.getProp(key)?.get() as? Number)?.toFloat() ?: return current
         val multiplier = legacy * 1.4f / HitboxConfig.VANILLA_WIDTH
-        return (Math.round(multiplier / THICKNESS_STEP) * THICKNESS_STEP).coerceIn(THICKNESS_MIN, THICKNESS_MAX)
+        return (Math.round(multiplier / LEGACY_THICKNESS_STEP) * LEGACY_THICKNESS_STEP).coerceIn(THICKNESS_MIN, THICKNESS_MAX)
     }
 
     override fun makeTree(): Tree {

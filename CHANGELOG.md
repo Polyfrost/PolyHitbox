@@ -1,3 +1,6 @@
+## 1.5.1
+- Line thickness sliders now go down to 1 pixel
+
 ## 1.5.0
 - Added Blend Modes
 - Added Screen-Space hitbox rendering

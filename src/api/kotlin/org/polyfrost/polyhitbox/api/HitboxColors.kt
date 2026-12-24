@@ -62,7 +62,7 @@ public interface HitboxColorContext {
     public val element: HitboxElement
 
     /**
-     * Whether the color PolyHitbox started from was picked with [condition] in effect.
+     * Whether [condition] applies. Both can apply at once, and the color then comes from [HitboxCondition.IFRAME].
      */
     public fun has(condition: HitboxCondition): Boolean
 }
@@ -74,8 +74,8 @@ public fun interface HitboxColorProvider {
     /**
      * Returns the color to draw with, or [argb] to leave it as it is.
      *
-     * This runs on the render thread in every frame, for every visible part of every hitbox that is drawn, so keep it
-     * fast. A provider that throws is logged and unregistered.
+     * This runs on the render thread in every frame, for every part the user turned on of every hitbox in view, so keep
+     * it fast. A part can still end up hidden or cut off afterwards. A provider that throws is logged and unregistered.
      *
      * @param argb the user's color as `0xAARRGGBB` without premultiplied alpha, already changed by the providers
      *   registered before this one. The returned color has the same format.
@@ -87,7 +87,7 @@ public fun interface HitboxColorProvider {
  * The registry of [HitboxColorProvider]s.
  *
  * Both methods can be called from any thread and at any time, also before PolyHitbox itself has started. A change shows
- * up in the next frame.
+ * up by the next frame.
  */
 public object HitboxColors {
 

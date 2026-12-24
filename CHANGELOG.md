@@ -1,6 +1,8 @@
 ## 1.5.1
 - Added a Held show condition that shows hitboxes while you hold chosen items
 - Line thickness sliders now go down to 1 pixel
+- Slightly improved hitbox rendering performance
+- Fixed Draw Over Entity turning off next to nearby blocks
 
 ## 1.5.0
 - Added Blend Modes

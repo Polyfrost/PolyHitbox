@@ -432,6 +432,7 @@ object ModConfig : Config(
         return p
     }
 
+    // A class literal can't carry the element type
     @Suppress("UNCHECKED_CAST")
     private fun itemList(
         id: String, title: String, desc: String,

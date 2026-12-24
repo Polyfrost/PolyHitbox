@@ -157,6 +157,7 @@ object HitboxRenderer {
     private var lastViewportHeight = -1
 
     private var cullFrustum: Frustum? = null
+
     //? if >=26.3
     private var chunkFadeDuration = 0L
     private var hovered: Entity? = null
@@ -1262,6 +1263,8 @@ object HitboxRenderer {
         if (all || maxX < 0.0) sideQuad(vc, maxX, minY, minZ, maxX, maxY, minZ, maxX, maxY, maxZ, maxX, minY, maxZ, argb)
     }
 
+    // Unboxed corners keep this per-frame path free of allocations
+    @Suppress("LongParameterList")
     private fun sideQuad(
         vc: VertexConsumer,
         x1: Double, y1: Double, z1: Double,

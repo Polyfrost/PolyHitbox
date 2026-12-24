@@ -142,6 +142,8 @@ object HitboxRenderer {
     private var lastViewportHeight = -1
 
     private var cullFrustum: Frustum? = null
+    //? if >=26.3
+    private var chunkFadeDuration = 0L
     private var hovered: Entity? = null
     private var viewer: Player? = null
     private var selfInFirstPerson: Entity? = null
@@ -322,6 +324,8 @@ object HitboxRenderer {
             HitboxCategory.resolveColors()
         }
         cullFrustum = cull
+        //? if >=26.3
+        chunkFadeDuration = Util.toMillis(mc.options.chunkSectionFadeInTime().get())
         //? if = 1.8.9 {
         /*hovered = mc.crosshairTarget?.entity
         *///?} else
@@ -504,9 +508,7 @@ object HitboxRenderer {
     //? if >=26.3 {
     private fun vanillaVisible(entity: Entity, player: Player): Boolean {
         val frustum = cullFrustum ?: return false
-        val mc = Minecraft.getInstance()
-        val chunkFadeDuration = Util.toMillis(mc.options.chunkSectionFadeInTime().get())
-        return mc.levelExtractor.isEntityVisible(entity, frustum, camX, camY, camZ, partialTicks, chunkFadeDuration)
+        return Minecraft.getInstance().levelExtractor.isEntityVisible(entity, frustum, camX, camY, camZ, partialTicks, chunkFadeDuration)
     }
     //?} elif >=26.2 {
     /*private fun vanillaVisible(entity: Entity, player: Player): Boolean {

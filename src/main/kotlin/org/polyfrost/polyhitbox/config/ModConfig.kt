@@ -442,7 +442,7 @@ object ModConfig : Config(
 
     private fun dropdown(id: String, title: String, desc: String, getter: () -> Int, setter: (Int) -> Unit, options: Array<String>, category: String, subcategory: String): Property<Int> {
         // the config file can hold a value that isn't an option, such as one from a newer version
-        val p = functional(id, title, desc, getter, { if (it in options.indices) setter(it) }, Int::class.javaObjectType, Visualizer.DropdownVisualizer::class.java, category, subcategory)
+        val p = functional(id, title, desc, getter, { setter(if (it in options.indices) it else 0) }, Int::class.javaObjectType, Visualizer.DropdownVisualizer::class.java, category, subcategory)
         p.addMetadata("options", options)
         return p
     }

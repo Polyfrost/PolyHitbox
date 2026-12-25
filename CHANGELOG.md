@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Raised the minimum Fabric Loader version to 0.19.5
 
+### Fixed
+
+- A Blend Mode, Line Style, or 2D Shape that doesn't exist no longer makes hitboxes disappear or breaks the preview
+
 ## [1.5.1] - 2026-12-24
 
 ### Added

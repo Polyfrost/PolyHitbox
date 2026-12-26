@@ -87,6 +87,8 @@ object HitboxRenderer {
 
     private const val CULL_MARGIN = 0.5
 
+    private const val FAR_AWAY_CHECK_DISTANCE = 4.0
+
     private const val OPAQUE_PASS = 1
     private const val TRANSLUCENT_PASS = 2
 
@@ -535,15 +537,33 @@ object HitboxRenderer {
 
     private fun drawsBlend(mode: Int): Boolean = framePasses and blendPass(mode) != 0
 
+    //? if >=26.2 || <1.21.11 {
+    private var checkX = 0.0
+    private var checkY = 0.0
+    private var checkZ = 0.0
+
+    private fun placeDistanceCheck(entity: Entity) {
+        val dx = entity.x - camX
+        val dy = entity.y - camY
+        val dz = entity.z - camZ
+        val pull = if (ModConfig.showFarAway) max(0.0, 1.0 - FAR_AWAY_CHECK_DISTANCE / sqrt(dx * dx + dy * dy + dz * dz)) else 0.0
+        checkX = camX + dx * pull
+        checkY = camY + dy * pull
+        checkZ = camZ + dz * pull
+    }
+    //?}
+
     //? if >=26.3 {
     private fun vanillaVisible(entity: Entity): Boolean {
         val frustum = cullFrustum ?: return false
-        return Minecraft.getInstance().levelExtractor.isEntityVisible(entity, frustum, camX, camY, camZ, partialTicks, chunkFadeDuration)
+        placeDistanceCheck(entity)
+        return Minecraft.getInstance().levelExtractor.isEntityVisible(entity, frustum, checkX, checkY, checkZ, partialTicks, chunkFadeDuration)
     }
     //?} elif >=26.2 {
     /*private fun vanillaVisible(entity: Entity): Boolean {
         val frustum = cullFrustum ?: return false
-        return Minecraft.getInstance().levelExtractor.isEntityVisible(entity, frustum, camX, camY, camZ)
+        placeDistanceCheck(entity)
+        return Minecraft.getInstance().levelExtractor.isEntityVisible(entity, frustum, checkX, checkY, checkZ)
     }
     *///?} elif >=1.21.11 {
     /*// The vanilla hitbox debug renderer only frustum culls here
@@ -553,7 +573,8 @@ object HitboxRenderer {
         val mc = Minecraft.getInstance()
         val frustum = cullFrustum ?: return false
         val player = viewer ?: return false
-        if (!mc.entityRenderDispatcher.shouldRender(entity, frustum, camX, camY, camZ) && !entity.hasIndirectPassenger(player)) return false
+        placeDistanceCheck(entity)
+        if (!mc.entityRenderDispatcher.shouldRender(entity, frustum, checkX, checkY, checkZ) && !entity.hasIndirectPassenger(player)) return false
         //? if >1.8.9 {
         val pos = entity.blockPosition()
         //?} else
@@ -574,7 +595,9 @@ object HitboxRenderer {
         val ex = (bb.minX + bb.maxX) * 0.5 - camX
         val ey = (bb.minY + bb.maxY) * 0.5 - camY
         val ez = (bb.minZ + bb.maxZ) * 0.5 - camZ
-        if (!entity.shouldRenderAtSqrDistance(ex * ex + ey * ey + ez * ez)) return true
+        val distanceSqr = ex * ex + ey * ey + ez * ez
+        val checkedSqr = if (ModConfig.showFarAway) min(distanceSqr, FAR_AWAY_CHECK_DISTANCE * FAR_AWAY_CHECK_DISTANCE) else distanceSqr
+        if (!entity.shouldRenderAtSqrDistance(checkedSqr)) return true
         val reach = CULL_MARGIN + if (config.showViewRay) VIEW_RAY_LENGTH else 0.0
         val rx = (bb.maxX - bb.minX) * 0.5
         val ry = (bb.maxY - bb.minY) * 0.5
@@ -1641,9 +1664,12 @@ object HitboxRenderer {
     private var collecting = false
 
     // Iris also calls renderEntity for its shadow pass
-    fun beginEntities() {
+    fun beginEntities(cull: Frustum) {
         clearDrawn()
-        collecting = beginFrame(null)
+        collecting = beginFrame(cull)
+        if (!collecting || !ModConfig.showFarAway) return
+        collectLevel()
+        collecting = false
     }
 
     fun collectEntity(entity: Entity) {

@@ -35,6 +35,8 @@ object ModConfig : Config(
 
     var thinWithDistance = true
 
+    var showFarAway = false
+
     var accurateHitboxes = true
 
     var toggled = false
@@ -154,6 +156,11 @@ object ModConfig : Config(
             "Lines get thinner the farther away the hitbox is. When off, lines keep the same width on screen.",
             { thinWithDistance }, { thinWithDistance = it }, tab, sub,
         )
+        val showFarAwayProp = switch(
+            "showFarAway", "Show Far Away Hitboxes",
+            "Keep showing hitboxes when entities are too far away to be drawn, such as dropped items.",
+            { showFarAway }, { showFarAway = it }, tab, sub,
+        )
         val toggleKeybindProp = keybind(
             "toggleKeybind", "Toggle Keybind",
             "Switches the hitboxes using the \"Toggled\" show condition on and off, " +
@@ -188,6 +195,7 @@ object ModConfig : Config(
         root.put(enableProp)
         root.put(hideInF1Prop)
         root.put(thinWithDistanceProp)
+        root.put(showFarAwayProp)
         //? if = 1.8.9 {
         /*val accurateHitboxesProp = switch(
             "accurateHitboxes", "Accurate Hitboxes",
@@ -206,7 +214,7 @@ object ModConfig : Config(
         holdingProps += keepShowingProp
         holdingProps.forEach { root.put(it) }
 
-        for (prop in listOf(hideInF1Prop, thinWithDistanceProp, toggleKeybindProp, retainToggleProp)) {
+        for (prop in listOf(hideInF1Prop, thinWithDistanceProp, showFarAwayProp, toggleKeybindProp, retainToggleProp)) {
             prop.addDisplayCondition(enableProp, true)
         }
         for (prop in holdingProps) {

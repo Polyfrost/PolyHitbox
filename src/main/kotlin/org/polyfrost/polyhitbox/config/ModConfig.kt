@@ -440,15 +440,19 @@ object ModConfig : Config(
     ): Property<List<String>> =
         functional(id, title, desc, getter, setter, List::class.java as Class<List<String>>, Visualizer.ItemListVisualizer::class.java, category, subcategory)
 
-    private fun dropdown(id: String, title: String, desc: String, getter: () -> Int, setter: (Int) -> Unit, options: Array<String>, category: String, subcategory: String): Property<Int> {
-        // the config file can hold a value that isn't an option, such as one from a newer version
-        val p = functional(id, title, desc, getter, { setter(if (it in options.indices) it else 0) }, Int::class.javaObjectType, Visualizer.DropdownVisualizer::class.java, category, subcategory)
-        p.addMetadata("options", options)
-        return p
-    }
+    private fun dropdown(id: String, title: String, desc: String, getter: () -> Int, setter: (Int) -> Unit, options: Array<String>, category: String, subcategory: String) =
+        choice(id, title, desc, getter, setter, options, Visualizer.DropdownVisualizer::class.java, category, subcategory)
 
-    private fun radio(id: String, title: String, desc: String, getter: () -> Int, setter: (Int) -> Unit, options: Array<String>, category: String, subcategory: String): Property<Int> {
-        val p = functional(id, title, desc, getter, setter, Int::class.javaObjectType, Visualizer.RadioVisualizer::class.java, category, subcategory)
+    private fun radio(id: String, title: String, desc: String, getter: () -> Int, setter: (Int) -> Unit, options: Array<String>, category: String, subcategory: String) =
+        choice(id, title, desc, getter, setter, options, Visualizer.RadioVisualizer::class.java, category, subcategory)
+
+    private fun choice(
+        id: String, title: String, desc: String,
+        getter: () -> Int, setter: (Int) -> Unit, options: Array<String>,
+        visualizer: Class<out Visualizer>, category: String, subcategory: String,
+    ): Property<Int> {
+        // the config file can hold a value that isn't an option, such as one from a newer version
+        val p = functional(id, title, desc, getter, { setter(if (it in options.indices) it else 0) }, Int::class.javaObjectType, visualizer, category, subcategory)
         p.addMetadata("options", options)
         return p
     }

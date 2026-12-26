@@ -50,10 +50,10 @@ object HeldItems {
         if (ids.isEmpty()) return false
         val keep = ModConfig.keepShowingFor
         if (held(player)) {
-            if (keep > 0f) lastHeldAt = System.currentTimeMillis()
+            if (keep > 0f) lastHeldAt = System.nanoTime()
             return true
         }
-        return keep > 0f && lastHeldAt > 0 && System.currentTimeMillis() - lastHeldAt <= (keep * 1000f).toLong()
+        return keep > 0f && lastHeldAt != 0L && System.nanoTime() - lastHeldAt <= (keep * 1_000_000_000f).toLong()
     }
 
     private fun held(player: Player): Boolean {

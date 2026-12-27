@@ -22,6 +22,7 @@ import org.polyfrost.design.ui.components.TooltipBox
 import org.polyfrost.design.ui.theme.PolySpacing
 import org.polyfrost.oneconfig.api.config.v1.Property
 import org.polyfrost.oneconfig.api.config.v1.Visualizer
+import org.polyfrost.oneconfig.api.platform.v1.Platform
 import org.polyfrost.oneconfig.internal.ui.components.settings.Option
 import java.util.function.Predicate
 
@@ -55,9 +56,9 @@ class LineCardVisualizer : Visualizer {
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GROUP_GAP)) {
             Row(Modifier.alpha(contentAlpha), horizontalArrangement = Arrangement.spacedBy(SWATCH_GAP)) {
-                Swatch("Color", card.color)
-                if (hover) Swatch("Hovered color", card.hoverColor)
-                if (iframe) Swatch("After-hit color", card.iframeColor)
+                Swatch("polyhitbox.config.line_card.color", card.color)
+                if (hover) Swatch("polyhitbox.config.line_card.hovered_color", card.hoverColor)
+                if (iframe) Swatch("polyhitbox.config.line_card.after_hit_color", card.iframeColor)
             }
             Box(Modifier.width(SPINNER_WIDTH).alpha(contentAlpha), contentAlignment = Alignment.CenterEnd) {
                 val thickness = card.thickness
@@ -67,7 +68,7 @@ class LineCardVisualizer : Visualizer {
                     Spacer(Modifier.width(SPINNER_WIDTH))
                 }
             }
-            Checkbox(shown, { toggle.set(it) }, label = toggle.title?.toString())
+            Checkbox(shown, { toggle.set(it) }, label = toggle.title?.toString()?.let(::localized))
         }
     }
 
@@ -75,10 +76,15 @@ class LineCardVisualizer : Visualizer {
     @OptIn(ExperimentalDesignUiApi::class)
     @Composable
     private fun Swatch(label: String, prop: Property<PolyColor>) {
-        TooltipBox(label) {
+        TooltipBox(localized(label)) {
             Option(prop)
         }
     }
+
+    // Titles and labels arrive as translation keys, which the design-ui
+    // components would otherwise show raw
+    private fun localized(text: String): String =
+        if (Platform.i18n().hasTranslation(text)) Platform.i18n().translateString(text) else text
 
     @Composable
     private fun <T> observe(prop: Property<T>): T? {

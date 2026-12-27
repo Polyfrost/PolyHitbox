@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Raised the minimum Fabric Loader version to 0.19.5
 
+### Fixed
+
+- An unknown Show Condition, Blend Mode, Line Style, or 2D Shape in the config file no longer makes hitboxes disappear or breaks the preview
+- Hitboxes with the Held show condition no longer stay visible or disappear too early after the system clock changes
+
 ## [1.5.1] - 2026-12-24
 
 ### Added

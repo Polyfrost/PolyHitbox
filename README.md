@@ -40,7 +40,7 @@ PolyHitbox doesn't work together with Combat Hitboxes.
 ## Supported versions
 
 - Minecraft 1.8.9 on Ornithe.
-- Minecraft 1.21.1, 1.21.11, and 26.1-26.3 on Fabric.
+- Minecraft 1.21.1, 1.21.11, and 26.1-26.4 on Fabric.
 
 PolyHitbox needs [OneConfig](https://modrinth.com/mod/oneconfig) and Fabric Language Kotlin.
 
@@ -48,3 +48,7 @@ PolyHitbox needs [OneConfig](https://modrinth.com/mod/oneconfig) and Fabric Lang
 
 - Report bugs and ask questions on the [Polyfrost Discord](https://discord.gg/polyfrost).
 - Check [Polyfrost Status](https://status.polyfrost.org/) if a Polyfrost service is down.
+
+## License
+
+PolyHitbox is licensed under the [GNU GPL 3.0 with an exception for linking with Minecraft](LICENSE).

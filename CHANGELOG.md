@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added a notice to the settings that explains when hitboxes are hidden by Reduced Debug Info
+
 ### Changed
 
 - Raised the minimum Fabric Loader version to 0.19.5

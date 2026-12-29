@@ -1,6 +1,8 @@
 package org.polyfrost.polyhitbox.config
 
 import com.mojang.blaze3d.platform.InputConstants
+//? if >1.8.9
+import net.minecraft.client.Minecraft
 import org.polyfrost.compose.render.PolyColor
 import org.polyfrost.oneconfig.api.config.v1.Config
 import org.polyfrost.oneconfig.api.config.v1.Properties
@@ -65,6 +67,18 @@ object ModConfig : Config(
         .build()
 
     private val holdingProps = ArrayList<Property<*>>()
+
+    //? if >1.8.9 {
+    private var reducedDebugInfo = false
+
+    // the server can change this at any time, and display conditions only run again when told to
+    fun updateReducedDebugInfo() {
+        val reduced = Minecraft.getInstance().showOnlyReducedInfo()
+        if (reduced == reducedDebugInfo) return
+        reducedDebugInfo = reduced
+        tree?.getProp("reducedDebugInfo")?.revaluateDisplay()
+    }
+    //?}
 
     init {
         preload()
@@ -186,6 +200,20 @@ object ModConfig : Config(
         )
 
         root.put(enableProp)
+        //? if >1.8.9 {
+        val reducedDebugInfoProp = Properties.dummy(
+            "reducedDebugInfo", "Hitboxes are hidden by Reduced Debug Info",
+            "Like in vanilla, hitboxes don't show while Reduced Debug Info is on. " +
+                "Turn it off in Minecraft's Chat Settings. If it's already off there, the server or world is forcing it on.",
+        )
+        reducedDebugInfoProp.addMetadata("category", tab)
+        reducedDebugInfoProp.addMetadata("subcategory", sub)
+        reducedDebugInfoProp.addMetadata("visualizer", Visualizer.InfoVisualizer::class.java)
+        reducedDebugInfoProp.addMetadata("type", "warning")
+        reducedDebugInfoProp.addDisplayCondition(enableProp, true)
+        reducedDebugInfoProp.addDisplayCondition(Supplier { shown(reducedDebugInfo) })
+        root.put(reducedDebugInfoProp)
+        //?}
         root.put(hideInF1Prop)
         root.put(thinWithDistanceProp)
         //? if = 1.8.9 {

@@ -37,7 +37,6 @@ import org.joml.Matrix4f
 import org.joml.Vector3f
 //?}
 import org.polyfrost.polyhitbox.api.HitboxColorContext
-import org.polyfrost.polyhitbox.api.HitboxColorProvider
 import org.polyfrost.polyhitbox.api.HitboxColors
 import org.polyfrost.polyhitbox.api.HitboxCondition
 import org.polyfrost.polyhitbox.api.HitboxElement
@@ -166,7 +165,6 @@ object HitboxRenderer {
     private var toggled = false
     private var hideAll = false
     private var holding = false
-    private var colorProviders: Array<HitboxColorProvider> = emptyArray()
 
     private var clamping = false
     private var lineLayering = false
@@ -353,8 +351,14 @@ object HitboxRenderer {
         selfInFirstPerson = if (mc.options.cameraType.isFirstPerson) mc.cameraEntity else null
         toggled = ModConfig.toggled
         hideAll = ModConfig.hideAll
-        colorProviders = HitboxColors.snapshot()
         return true
+    }
+
+    // Entities hold on to their level, so keeping them here would keep the previous world in memory
+    private fun forgetEntities() {
+        hovered = null
+        viewer = null
+        selfInFirstPerson = null
     }
 
     // Thickness multiplies vanilla line width so one unit is 2.5 framebuffer pixels wide
@@ -516,6 +520,7 @@ object HitboxRenderer {
             if (entity.isInvisibleTo(player)) continue
             addDrawn(entity, config)
         }
+        forgetEntities()
     }
 
     private fun drawLevel(vc: VertexConsumer, pass: Int) {
@@ -605,20 +610,17 @@ object HitboxRenderer {
     }
 
     private fun tint(entity: Entity, element: HitboxElement, hover: Boolean, iframe: Boolean, argb: Int): Int {
-        val providers = colorProviders
+        val providers = HitboxColors.snapshot()
         if (providers.isEmpty()) return argb
         val context = Context(entity, element, hover, iframe)
         var result = argb
-        var failed = false
         for (provider in providers) {
             try {
                 result = provider.color(context, result)
             } catch (error: Throwable) {
                 HitboxColors.disable(provider, error)
-                failed = true
             }
         }
-        if (failed) colorProviders = HitboxColors.snapshot()
         return result
     }
 
@@ -1656,6 +1658,7 @@ object HitboxRenderer {
 
     fun renderHitboxes(buffer: MultiBufferSource.BufferSource) {
         collecting = false
+        forgetEntities()
         if (drawnCount == 0) return
         val opaque = HitboxRenderTypes.opaque
         drawLevel(buffer.getBuffer(opaque), OPAQUE_PASS)

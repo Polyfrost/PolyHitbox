@@ -357,6 +357,13 @@ object HitboxRenderer {
         return true
     }
 
+    // Entities hold on to their level, so keeping them here would keep a left world in memory
+    private fun forgetEntities() {
+        hovered = null
+        viewer = null
+        selfInFirstPerson = null
+    }
+
     // Thickness multiplies vanilla line width so one unit is 2.5 framebuffer pixels wide
     // viewportHeight is the framebuffer height so GUI Scale does not enter into it
     private fun updateRibbonScale(fov: Float, viewportHeight: Int) {
@@ -516,6 +523,7 @@ object HitboxRenderer {
             if (entity.isInvisibleTo(player)) continue
             addDrawn(entity, config)
         }
+        forgetEntities()
     }
 
     private fun drawLevel(vc: VertexConsumer, pass: Int) {
@@ -1656,6 +1664,7 @@ object HitboxRenderer {
 
     fun renderHitboxes(buffer: MultiBufferSource.BufferSource) {
         collecting = false
+        forgetEntities()
         if (drawnCount == 0) return
         val opaque = HitboxRenderTypes.opaque
         drawLevel(buffer.getBuffer(opaque), OPAQUE_PASS)

@@ -1171,7 +1171,7 @@ object HitboxRenderer {
             if (nearby.reusable) nearbyBlocks[d.entityId] = nearby else nearbyBlocks.remove(d.entityId)
         }
         val boxes = nearby.boxes
-        for (i in boxes.indices step 6) {
+        for (i in 0 until nearby.size step 6) {
             block[0] = boxes[i] - camX + CONTACT
             block[1] = boxes[i + 1] - camY + CONTACT
             block[2] = boxes[i + 2] - camZ + CONTACT
@@ -1186,7 +1186,7 @@ object HitboxRenderer {
     private class NearbyBlocks(
         private val x0: Int, private val y0: Int, private val z0: Int,
         private val x1: Int, private val y1: Int, private val z1: Int,
-        val boxes: DoubleArray, val reusable: Boolean,
+        val boxes: DoubleArray, val size: Int, val reusable: Boolean,
     ) {
         fun covers(x0: Int, y0: Int, z0: Int, x1: Int, y1: Int, z1: Int): Boolean =
             x0 >= this.x0 && y0 >= this.y0 && z0 >= this.z0 && x1 <= this.x1 && y1 <= this.y1 && z1 <= this.z1
@@ -1194,7 +1194,6 @@ object HitboxRenderer {
 
     private fun scanBlocks(level: Level, x0: Int, y0: Int, z0: Int, x1: Int, y1: Int, z1: Int): NearbyBlocks {
         scanUncached = false
-        var found = DoubleArray(0)
         var size = 0
         for (x in x0..x1) for (y in y0..y1) for (z in z0..z1) {
             val boxes = cachedBoxes(level, x, y, z)
@@ -1202,7 +1201,7 @@ object HitboxRenderer {
                 if (x + boxes[i] >= x1 || x + boxes[i + 3] <= x0 + 1) continue
                 if (y + boxes[i + 1] >= y1 || y + boxes[i + 4] <= y0 + 1) continue
                 if (z + boxes[i + 2] >= z1 || z + boxes[i + 5] <= z0 + 1) continue
-                if (size == found.size) found = found.copyOf(max(size * 2, 6 * 8))
+                if (size == found.size) found = found.copyOf(size * 2)
                 for (axis in 0..2) {
                     val origin = if (axis == 0) x else if (axis == 1) y else z
                     found[size + axis] = origin + boxes[i + axis]
@@ -1211,7 +1210,8 @@ object HitboxRenderer {
                 size += 6
             }
         }
-        return NearbyBlocks(x0, y0, z0, x1, y1, z1, found.copyOf(size), !scanUncached)
+        val reusable = !scanUncached
+        return NearbyBlocks(x0, y0, z0, x1, y1, z1, if (reusable) found.copyOf(size) else found, size, reusable)
     }
 
     private fun lineBlocked(
@@ -1239,6 +1239,7 @@ object HitboxRenderer {
 
     private val nearbyBlocks = HashMap<Int, NearbyBlocks>()
     private var scanUncached = false
+    private var found = DoubleArray(6 * 8)
     private val noBoxes = DoubleArray(0)
     private val fullBox = doubleArrayOf(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)
     private val bannerBox = doubleArrayOf(0.0, -1.0, 0.0, 1.0, 2.0, 1.0)

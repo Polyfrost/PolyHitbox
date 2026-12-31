@@ -46,33 +46,33 @@ enum class HitboxCategory(
     val priority: Int = MID,
     var config: HitboxConfig = HitboxConfig(),
 ) {
-    DEFAULT("General", { true }, LOW),
-    PLAYER("Player", { it is Player }),
-    SELF("Self", { it is LocalPlayer }, HIGH),
-    MOB("Mob", { it is Mob }),
-    MONSTER("Monster", { it is Enemy }, HIGH),
-    PROJECTILE("Projectile", { it is Projectile }),
-    ARROW("Arrow", { it is AbstractArrow }, HIGH),
-    FIREBALL("Fireball", { it is Fireball }, HIGH),
-    WITHER_SKULL("Wither Skull", { it is WitherSkull }, HIGH),
-    ENDER_PEARL("Ender Pearl", { it is ThrownEnderpearl }, HIGH),
-    SNOWBALL_EGG("Snowball & Egg", { it is Snowball || it is ThrownEgg }, HIGH),
+    DEFAULT("polyhitbox.config.category.default"), { true }, LOW),
+    PLAYER("polyhitbox.config.category.player"), { it is Player }),
+    SELF("polyhitbox.config.category.self"), { it is LocalPlayer }, HIGH),
+    MOB("polyhitbox.config.category.mob"), { it is Mob }),
+    MONSTER("polyhitbox.config.category.monster"), { it is Enemy }, HIGH),
+    PROJECTILE("polyhitbox.config.category.projectile"), { it is Projectile }),
+    ARROW("polyhitbox.config.category.arrow"), { it is AbstractArrow }, HIGH),
+    FIREBALL("polyhitbox.config.category.fireball"), { it is Fireball }, HIGH),
+    WITHER_SKULL("polyhitbox.config.category.wither_skull"), { it is WitherSkull }, HIGH),
+    ENDER_PEARL("polyhitbox.config.category.ender_pearl"), { it is ThrownEnderpearl }, HIGH),
+    SNOWBALL_EGG("polyhitbox.config.category.snowball_egg"), { it is Snowball || it is ThrownEgg }, HIGH),
 
     //? if >1.8.9 {
-    WIND_CHARGE("Wind Charge", { it is AbstractWindCharge }, HIGH),
+    WIND_CHARGE("polyhitbox.config.category.wind_charge"), { it is AbstractWindCharge }, HIGH),
 
     //?} else
-    //WIND_CHARGE("Wind Charge", { false }),
-    FRAMES("Frames", { it is HangingEntity }),
-    ARMOR_STAND("Armor Stand", { it is ArmorStand }),
-    ITEM("Item", { it is ItemEntity }),
+    //WIND_CHARGE("polyhitbox.config.category.wind_charge"), { false }),
+    FRAMES("polyhitbox.config.category.frames"), { it is HangingEntity }),
+    ARMOR_STAND("polyhitbox.config.category.armor_stand"), { it is ArmorStand }),
+    ITEM("polyhitbox.config.category.item"), { it is ItemEntity }),
 
     //? if >1.8.9 {
-    END_CRYSTAL("End Crystal", { it is EndCrystal }),
+    END_CRYSTAL("polyhitbox.config.category.end_crystal"), { it is EndCrystal }),
 
     //?} else
-    //END_CRYSTAL("End Crystal", { false }),
-    XP("XP", { it is ExperienceOrb });
+    //END_CRYSTAL("polyhitbox.config.category.end_crystal"), { false }),
+    XP("polyhitbox.config.category.xp"), { it is ExperienceOrb });
 
     companion object {
         private val all: Array<HitboxCategory> = entries.toTypedArray()

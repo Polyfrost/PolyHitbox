@@ -27,7 +27,7 @@ object ModConfig : Config(
     private const val THICKNESS_MAX = 3f
     private const val THICKNESS_STEP = 0.05f
     private const val LEGACY_THICKNESS_STEP = 0.25f
-    private const val THICKNESS_DESC = "Line width, as a multiple of vanilla's 2.5 pixel lines."
+    private const val THICKNESS_DESC = "polyhitbox.config.thickness.description"
 
     var enabled = false
 
@@ -143,45 +143,44 @@ object ModConfig : Config(
     private fun addGeneral(root: Tree): Property<Boolean> {
         val tab = "General"
         val sub = "General"
-        val enableProp = switch("enabled", "Enabled", "Enable hitbox rendering.", { enabled }, { enabled = it }, tab, sub)
+        val enableProp = switch("enabled", "polyhitbox.config.enabled", "polyhitbox.config.enabled.description", { enabled }, { enabled = it }, tab, sub)
         val hideInF1Prop = switch(
-            "hideInF1", "Hide with HUD (F1)",
-            "Hide hitboxes while the HUD is hidden with F1.",
+            "hideInF1", "polyhitbox.config.hide_in_f1",
+            "polyhitbox.config.hide_in_f1.description",
             { hideInF1 }, { hideInF1 = it }, tab, sub,
         )
         val thinWithDistanceProp = switch(
-            "thinWithDistance", "Thinner Lines Far Away",
-            "Lines get thinner the farther away the hitbox is. When off, lines keep the same width on screen.",
+            "thinWithDistance", "polyhitbox.config.thin_with_distance",
+            "polyhitbox.config.thin_with_distance.description",
             { thinWithDistance }, { thinWithDistance = it }, tab, sub,
         )
         val toggleKeybindProp = keybind(
-            "toggleKeybind", "Toggle Keybind",
-            "Switches the hitboxes using the \"Toggled\" show condition on and off, " +
-                "and hides and shows the ones using \"Always\", like vanilla F3+B.",
+            "toggleKeybind", "polyhitbox.config.toggle_keybind",
+            "polyhitbox.config.toggle_keybind.description",
             { toggleKeybind }, { toggleKeybind = it }, defaultToggleKeybind(), tab, sub,
         )
         val retainToggleProp = switch(
-            "retainToggle", "Retain Toggle State",
-            "Remember whether \"Toggled\" hitboxes are on across game restarts, instead of starting every session with them off.",
+            "retainToggle", "polyhitbox.config.retain_toggle",
+            "polyhitbox.config.retain_toggle.description",
             { retainToggle }, { retainToggle = it }, tab, sub,
         )
         // Stored so the toggle can survive a restart
-        val toggledProp = switch("toggled", "Toggled", "", { toggled }, { toggled = it }, tab, sub)
+        val toggledProp = switch("toggled", "polyhitbox.config.toggled", "", { toggled }, { toggled = it }, tab, sub)
             .also { it.addMetadata("hidden", true) }
         val holdingItemsProp = itemList(
-            "holdingItems", "Held Items",
-            "Items that show hitboxes while held.",
+            "holdingItems", "polyhitbox.config.holding_items",
+            "polyhitbox.config.holding_items.description",
             { holdingItems }, { holdingItems = it }, tab, sub,
         )
         //? if >1.8.9 {
         val offhandProp = switch(
-            "includeOffhand", "Include Offhand", "Also count the item in your offhand.",
+            "includeOffhand", "polyhitbox.config.include_offhand", "polyhitbox.config.include_offhand.description",
             { includeOffhand }, { includeOffhand = it }, tab, sub,
         )
         //?}
         val keepShowingProp = sliderFloat(
-            "keepShowingFor", "Keep Showing For",
-            "Seconds hitboxes stay after you switch items.",
+            "keepShowingFor", "polyhitbox.config.keep_showing_for",
+            "polyhitbox.config.keep_showing_for.description",
             { keepShowingFor }, { keepShowingFor = it }, 0f, 10f, 0.5f, tab, sub,
         )
 
@@ -190,8 +189,8 @@ object ModConfig : Config(
         root.put(thinWithDistanceProp)
         //? if = 1.8.9 {
         /*val accurateHitboxesProp = switch(
-            "accurateHitboxes", "Accurate Hitboxes",
-            "Draw the hitbox at the size attacks actually register against. ",
+            "accurateHitboxes", "polyhitbox.config.accurate_hitboxes",
+            "polyhitbox.config.accurate_hitboxes.description",
             { accurateHitboxes }, { accurateHitboxes = it }, tab, sub,
         )
         root.put(accurateHitboxesProp)
@@ -224,7 +223,7 @@ object ModConfig : Config(
         val tab = "General"
         val cfg = { category.config }
         val isDefault = category == HitboxCategory.DEFAULT
-        val sub = "Hitboxes"
+        val sub = "polyhitbox.config.subcategory.hitboxes"
         val tree = Tree(key, category.displayName, null, null).also {
             it.addMetadata("category", tab)
             it.addMetadata("subcategory", sub)
@@ -233,105 +232,100 @@ object ModConfig : Config(
         val overrideProp = if (isDefault) null else overrideSwitch(category, tab, sub)
 
         val showCondition = radio(
-            "${key}_showCondition", "Show Condition",
-            "When to draw this hitbox. \"Toggled\" is switched on and off with the toggle keybind. " +
-                "\"Held\" shows it while you hold one of the Held Items in the General section.",
+            "${key}_showCondition", "polyhitbox.config.show_condition",
+            "polyhitbox.config.show_condition.description",
             { cfg().showCondition }, { cfg().showCondition = it },
-            arrayOf("Always", "Toggled", "Hovered", "Never", "Held"), tab, sub,
+            arrayOf("polyhitbox.config.show_condition.option.always", "polyhitbox.config.show_condition.option.toggled", "polyhitbox.config.show_condition.option.hovered", "polyhitbox.config.show_condition.option.never", "polyhitbox.config.show_condition.option.held"), tab, sub,
         )
         val showGroundedProp: Property<Boolean>? = if (category == HitboxCategory.ARROW) {
             switch(
-                "${key}_showGrounded", "Show Grounded Arrows",
-                "Draw hitboxes for arrows stuck in blocks.",
+                "${key}_showGrounded", "polyhitbox.config.show_grounded",
+                "polyhitbox.config.show_grounded.description",
                 { cfg().showGrounded }, { cfg().showGrounded = it }, tab, sub,
             )
         } else {
             null
         }
         val lineStyle = dropdown(
-            "${key}_lineMode", "Line Style", "Corners Only leaves out the middle of each outline edge.",
+            "${key}_lineMode", "polyhitbox.config.line_style", "polyhitbox.config.line_style.description",
             { cfg().lineMode }, { cfg().lineMode = it },
-            arrayOf("Normal", "Dashed", "Corners Only"), tab, sub,
+            arrayOf("polyhitbox.config.line_style.option.normal", "polyhitbox.config.line_style.option.dashed", "polyhitbox.config.line_style.option.corners_only"), tab, sub,
         )
         val dashFactor = sliderInt(
-            "${key}_dashFactor", "Dash Length", "How long each dash is.",
+            "${key}_dashFactor", "polyhitbox.config.dash_factor", "polyhitbox.config.dash_factor.description",
             { cfg().dashFactor }, { cfg().dashFactor = it }, 1f, 20f, 1f, tab, sub,
         )
         val blendMode = dropdown(
-            "${key}_blendMode", "Blend Mode",
-            "How the hitbox mixes with what's behind it. Additive brightens, Multiply darkens, " +
-                "Screen lightens softly, Invert flips the colors so it shows up on any background, Subtract takes " +
-                "its color away, and Darken and Lighten keep the darker or lighter of the two.",
+            "${key}_blendMode", "polyhitbox.config.blend_mode",
+            "polyhitbox.config.blend_mode.description",
             { cfg().blendMode }, { cfg().blendMode = it },
-            arrayOf("Normal", "Additive", "Multiply", "Screen", "Invert", "Subtract", "Darken", "Lighten"), tab, sub,
+            arrayOf("polyhitbox.config.blend_mode.option.normal", "polyhitbox.config.blend_mode.option.additive", "polyhitbox.config.blend_mode.option.multiply", "polyhitbox.config.blend_mode.option.screen", "polyhitbox.config.blend_mode.option.invert", "polyhitbox.config.blend_mode.option.subtract", "polyhitbox.config.blend_mode.option.darken", "polyhitbox.config.blend_mode.option.lighten"), tab, sub,
         )
         val drawOverEntity = switch(
-            "${key}_drawOverEntity", "Draw Over Entity",
-            "Draw the hitbox on top of the entity it belongs to instead of letting the entity cover it. " +
-                "Blocks and other entities in the way still cover it.",
+            "${key}_drawOverEntity", "polyhitbox.config.draw_over_entity",
+            "polyhitbox.config.draw_over_entity.description",
             { cfg().drawOverEntity }, { cfg().drawOverEntity = it }, tab, sub,
         )
         val flat = switch(
-            "${key}_flat", "Screen-Space (2D)",
-            "Draw the hitbox as a flat shape on your screen instead of a 3D box. The view ray stays 3D.",
+            "${key}_flat", "polyhitbox.config.flat",
+            "polyhitbox.config.flat.description",
             { cfg().flat }, { cfg().flat = it }, tab, sub,
         )
         val flatShape = dropdown(
-            "${key}_flatShape", "2D Shape",
-            "Exact follows the edge of the 3D box. Surrounding Square leaves some room around the hitbox, and Fitted Square fits it tightly.",
+            "${key}_flatShape", "polyhitbox.config.flat_shape",
+            "polyhitbox.config.flat_shape.description",
             { cfg().flatShape }, { cfg().flatShape = it },
-            arrayOf("Exact", "Surrounding Square", "Fitted Square"), tab, sub,
+            arrayOf("polyhitbox.config.flat_shape.option.exact", "polyhitbox.config.flat_shape.option.surrounding_square", "polyhitbox.config.flat_shape.option.fitted_square"), tab, sub,
         )
         val flatKeepOnScreen = switch(
-            "${key}_flatKeepOnScreen", "Keep on Screen",
-            "Stop the shape at the edge of the screen when part of the hitbox is outside it.",
+            "${key}_flatKeepOnScreen", "polyhitbox.config.flat_keep_on_screen",
+            "polyhitbox.config.flat_keep_on_screen.description",
             { cfg().flatKeepOnScreen }, { cfg().flatKeepOnScreen = it }, tab, sub,
         )
         val hoverColor = switch(
-            "${key}_hoverColor", "Different Color on Hover",
-            "Use other colors for the target under your crosshair.",
+            "${key}_hoverColor", "polyhitbox.config.hover_color",
+            "polyhitbox.config.hover_color.description",
             { cfg().hoverColor }, { cfg().hoverColor = it }, tab, sub,
         )
         val iframeColor = switch(
-            "${key}_iframeColor", "Different Color After a Hit",
-            "Use other colors for a short time after the entity is hit, while it cannot take damage, " +
-                "so you can see when it can be damaged again. Takes priority over the hover colors.",
+            "${key}_iframeColor", "polyhitbox.config.iframe_color",
+            "polyhitbox.config.iframe_color.description",
             { cfg().iframeColor }, { cfg().iframeColor = it }, tab, sub,
         )
 
-        val sideColor = color("${key}_sideColor", "Side Color", { cfg().sideColor }, { cfg().sideColor = it }, tab, sub)
-        val sideHoverColor = color("${key}_sideHoverColor", "Hovered Side Color", { cfg().sideHoverColor }, { cfg().sideHoverColor = it }, tab, sub)
-        val sideIframeColor = color("${key}_sideIframeColor", "After-Hit Side Color", { cfg().sideIframeColor }, { cfg().sideIframeColor = it }, tab, sub)
+        val sideColor = color("${key}_sideColor", "polyhitbox.config.side_color", { cfg().sideColor }, { cfg().sideColor = it }, tab, sub)
+        val sideHoverColor = color("${key}_sideHoverColor", "polyhitbox.config.side_hover_color", { cfg().sideHoverColor }, { cfg().sideHoverColor = it }, tab, sub)
+        val sideIframeColor = color("${key}_sideIframeColor", "polyhitbox.config.side_iframe_color", { cfg().sideIframeColor }, { cfg().sideIframeColor = it }, tab, sub)
 
-        val outlineColor = color("${key}_outlineColor", "Outline Color", { cfg().outlineColor }, { cfg().outlineColor = it }, tab, sub)
-        val outlineHoverColor = color("${key}_outlineHoverColor", "Hovered Outline Color", { cfg().outlineHoverColor }, { cfg().outlineHoverColor = it }, tab, sub)
-        val outlineIframeColor = color("${key}_outlineIframeColor", "After-Hit Outline Color", { cfg().outlineIframeColor }, { cfg().outlineIframeColor = it }, tab, sub)
-        val outlineThickness = sliderFloat("${key}_outlineThickness", "Outline Thickness", THICKNESS_DESC, { cfg().outlineThickness }, { cfg().outlineThickness = it }, THICKNESS_MIN, THICKNESS_MAX, THICKNESS_STEP, tab, sub)
+        val outlineColor = color("${key}_outlineColor", "polyhitbox.config.outline_color", { cfg().outlineColor }, { cfg().outlineColor = it }, tab, sub)
+        val outlineHoverColor = color("${key}_outlineHoverColor", "polyhitbox.config.outline_hover_color", { cfg().outlineHoverColor }, { cfg().outlineHoverColor = it }, tab, sub)
+        val outlineIframeColor = color("${key}_outlineIframeColor", "polyhitbox.config.outline_iframe_color", { cfg().outlineIframeColor }, { cfg().outlineIframeColor = it }, tab, sub)
+        val outlineThickness = sliderFloat("${key}_outlineThickness", "polyhitbox.config.outline_thickness", THICKNESS_DESC, { cfg().outlineThickness }, { cfg().outlineThickness = it }, THICKNESS_MIN, THICKNESS_MAX, THICKNESS_STEP, tab, sub)
 
-        val eyeHeightColor = color("${key}_eyeHeightColor", "Eye Height Color", { cfg().eyeHeightColor }, { cfg().eyeHeightColor = it }, tab, sub)
-        val eyeHeightHoverColor = color("${key}_eyeHeightHoverColor", "Hovered Eye Height Color", { cfg().eyeHeightHoverColor }, { cfg().eyeHeightHoverColor = it }, tab, sub)
-        val eyeHeightIframeColor = color("${key}_eyeHeightIframeColor", "After-Hit Eye Height Color", { cfg().eyeHeightIframeColor }, { cfg().eyeHeightIframeColor = it }, tab, sub)
-        val eyeHeightThickness = sliderFloat("${key}_eyeHeightThickness", "Eye Height Thickness", THICKNESS_DESC, { cfg().eyeHeightThickness }, { cfg().eyeHeightThickness = it }, THICKNESS_MIN, THICKNESS_MAX, THICKNESS_STEP, tab, sub)
+        val eyeHeightColor = color("${key}_eyeHeightColor", "polyhitbox.config.eye_height_color", { cfg().eyeHeightColor }, { cfg().eyeHeightColor = it }, tab, sub)
+        val eyeHeightHoverColor = color("${key}_eyeHeightHoverColor", "polyhitbox.config.eye_height_hover_color", { cfg().eyeHeightHoverColor }, { cfg().eyeHeightHoverColor = it }, tab, sub)
+        val eyeHeightIframeColor = color("${key}_eyeHeightIframeColor", "polyhitbox.config.eye_height_iframe_color", { cfg().eyeHeightIframeColor }, { cfg().eyeHeightIframeColor = it }, tab, sub)
+        val eyeHeightThickness = sliderFloat("${key}_eyeHeightThickness", "polyhitbox.config.eye_height_thickness", THICKNESS_DESC, { cfg().eyeHeightThickness }, { cfg().eyeHeightThickness = it }, THICKNESS_MIN, THICKNESS_MAX, THICKNESS_STEP, tab, sub)
 
-        val viewRayColor = color("${key}_viewRayColor", "View Ray Color", { cfg().viewRayColor }, { cfg().viewRayColor = it }, tab, sub)
-        val viewRayHoverColor = color("${key}_viewRayHoverColor", "Hovered View Ray Color", { cfg().viewRayHoverColor }, { cfg().viewRayHoverColor = it }, tab, sub)
-        val viewRayIframeColor = color("${key}_viewRayIframeColor", "After-Hit View Ray Color", { cfg().viewRayIframeColor }, { cfg().viewRayIframeColor = it }, tab, sub)
-        val viewRayThickness = sliderFloat("${key}_viewRayThickness", "View Ray Thickness", THICKNESS_DESC, { cfg().viewRayThickness }, { cfg().viewRayThickness = it }, THICKNESS_MIN, THICKNESS_MAX, THICKNESS_STEP, tab, sub)
+        val viewRayColor = color("${key}_viewRayColor", "polyhitbox.config.view_ray_color", { cfg().viewRayColor }, { cfg().viewRayColor = it }, tab, sub)
+        val viewRayHoverColor = color("${key}_viewRayHoverColor", "polyhitbox.config.view_ray_hover_color", { cfg().viewRayHoverColor }, { cfg().viewRayHoverColor = it }, tab, sub)
+        val viewRayIframeColor = color("${key}_viewRayIframeColor", "polyhitbox.config.view_ray_iframe_color", { cfg().viewRayIframeColor }, { cfg().viewRayIframeColor = it }, tab, sub)
+        val viewRayThickness = sliderFloat("${key}_viewRayThickness", "polyhitbox.config.view_ray_thickness", THICKNESS_DESC, { cfg().viewRayThickness }, { cfg().viewRayThickness = it }, THICKNESS_MIN, THICKNESS_MAX, THICKNESS_STEP, tab, sub)
 
         val showOutline = lineCard(
-            "${key}_showOutline", "Outline", "The box around the hitbox.", { cfg().showOutline }, { cfg().showOutline = it },
+            "${key}_showOutline", "polyhitbox.config.show_outline", "polyhitbox.config.show_outline.description", { cfg().showOutline }, { cfg().showOutline = it },
             LineCard(outlineColor, outlineHoverColor, outlineIframeColor, outlineThickness, hoverColor, iframeColor), tab, sub,
         )
         val showEyeHeight = lineCard(
-            "${key}_showEyeHeight", "Eye Height", "A line at the height the entity sees from.", { cfg().showEyeHeight }, { cfg().showEyeHeight = it },
+            "${key}_showEyeHeight", "polyhitbox.config.show_eye_height", "polyhitbox.config.show_eye_height.description", { cfg().showEyeHeight }, { cfg().showEyeHeight = it },
             LineCard(eyeHeightColor, eyeHeightHoverColor, eyeHeightIframeColor, eyeHeightThickness, hoverColor, iframeColor), tab, sub,
         )
         val showViewRay = lineCard(
-            "${key}_showViewRay", "View Ray", "A line in the direction the entity is looking.", { cfg().showViewRay }, { cfg().showViewRay = it },
+            "${key}_showViewRay", "polyhitbox.config.show_view_ray", "polyhitbox.config.show_view_ray.description", { cfg().showViewRay }, { cfg().showViewRay = it },
             LineCard(viewRayColor, viewRayHoverColor, viewRayIframeColor, viewRayThickness, hoverColor, iframeColor), tab, sub,
         )
         val showSide = lineCard(
-            "${key}_showSide", "Sides", "Fill the faces of the hitbox.", { cfg().showSide }, { cfg().showSide = it },
+            "${key}_showSide", "polyhitbox.config.show_side", "polyhitbox.config.show_side.description", { cfg().showSide }, { cfg().showSide = it },
             LineCard(sideColor, sideHoverColor, sideIframeColor, null, hoverColor, iframeColor), tab, sub,
         )
         val cardParts = listOf(
@@ -375,15 +369,11 @@ object ModConfig : Config(
     }
 
     private fun overrideSwitch(category: HitboxCategory, tab: String, sub: String): Property<Boolean> {
-        val parent = if (HitboxCategory.inheritsProjectile(category.config)) "Projectile" else "General"
+        val parent = if (HitboxCategory.inheritsProjectile(category.config)) "projectile" else "general"
         return Properties.functional(
             Supplier { category.config.override }, Consumer { category.config.override = it },
-            "${category.name}_override", "Override $parent",
-            if (parent == "Projectile") {
-                "Use these settings for ${category.displayName} instead of the Projectile ones, or the General ones if Projectile doesn't override General."
-            } else {
-                "Use these settings for ${category.displayName} instead of the General ones."
-            },
+            "${category.name}_override", "polyhitbox.config.override_$parent",
+            "polyhitbox.config.category.${category.name.lowercase()}.override.description",
             Boolean::class.java,
         ).also {
             it.addMetadata("category", tab)

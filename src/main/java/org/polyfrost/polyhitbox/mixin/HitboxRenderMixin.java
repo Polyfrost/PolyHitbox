@@ -12,7 +12,7 @@ import net.minecraft.client.renderer.RenderBuffers;
 *///?}
 //? if >=26.2
 import net.minecraft.client.renderer.SubmitNodeCollector;
-//? if = 1.21.11 || = 1.21.10 || = 1.8.9
+//? if <=1.21.11
 //import net.minecraft.client.renderer.culling.Frustum;
 //? if >=26.1
 import net.minecraft.client.renderer.state.level.LevelRenderState;
@@ -103,8 +103,8 @@ public class HitboxRenderMixin {
         method = "renderLevel",
         at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiling/ProfilerFiller;popPush(Ljava/lang/String;)V", args = "ldc=entities")
     )
-    private void polyhitbox$beginEntities(CallbackInfo ci) {
-        HitboxRenderer.INSTANCE.beginEntities();
+    private void polyhitbox$beginEntities(CallbackInfo ci, @Local Frustum frustum) {
+        HitboxRenderer.INSTANCE.beginEntities(frustum);
     }
 
     @Inject(method = "renderEntity(Lnet/minecraft/world/entity/Entity;DDDFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;)V", at = @At("TAIL"))

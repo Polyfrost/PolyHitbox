@@ -32,7 +32,7 @@ class PullSweepTest {
     private val minScale = 8.5 / 10.6
 
     private fun hits(minX: Double, minY: Double, minZ: Double, maxX: Double, maxY: Double, maxZ: Double) =
-        sweepHitsBlock(doubleArrayOf(minX, minY, minZ), doubleArrayOf(maxX, maxY, maxZ), boxMin, boxMax, minScale)
+        sweepHitsBlock(doubleArrayOf(minX, minY, minZ, maxX, maxY, maxZ), 0, boxMin, boxMax, minScale)
 
     @Test
     fun `wall the entity hugs is in the pulled path`() {
@@ -68,9 +68,9 @@ class PullSweepTest {
 
     @Test
     fun `a corner block only covers the part of the line behind it`() {
-        val block = Pair(doubleArrayOf(-0.5, -1.6, 9.0), doubleArrayOf(0.5, -1.1, 9.9))
+        val block = doubleArrayOf(-0.5, -1.6, 9.0, 0.5, -1.1, 9.9)
         fun edgeHit(y0: Double, y1: Double) =
-            sweepHitsBlock(block.first, block.second, doubleArrayOf(0.3, y0, 10.0), doubleArrayOf(0.3, y1, 10.0), minScale)
+            sweepHitsBlock(block, 0, doubleArrayOf(0.3, y0, 10.0), doubleArrayOf(0.3, y1, 10.0), minScale)
         assertTrue(edgeHit(-1.6, -1.475))
         assertFalse(edgeHit(-0.5, -0.375))
         assertFalse(edgeHit(0.0, 0.125))

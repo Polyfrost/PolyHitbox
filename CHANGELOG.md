@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Raised the minimum Fabric Loader version to 0.19.5
+- Improved performance with many hitboxes on screen, mainly with Draw Over Entity
 
 ### Fixed
 

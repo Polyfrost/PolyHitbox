@@ -344,7 +344,7 @@ class FogPolyTest {
                 }
                 fun depths() = draw({ _, _, _ -> 0.0 }) { vc -> for (pass in 1..2) HitboxRenderer.drawEntity(vc, hitbox, pass) }
                 assertTrue(depths().all { it.z < 9.6f }, "open, flat=$flat sides=$sides")
-                hitbox.addBlocker(doubleArrayOf(-0.5, -1.6, 9.0), doubleArrayOf(0.5, -1.1, 9.9))
+                hitbox.addBlocker(doubleArrayOf(-0.5, -1.6, 9.0, 0.5, -1.1, 9.9))
                 val drawn = depths()
                 assertTrue(drawn.filter { it.y < -1.3f }.all { it.z > 9.6f }, "behind the step, flat=$flat sides=$sides")
                 val above = drawn.filter { it.y > -0.7f }

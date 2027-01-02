@@ -362,6 +362,7 @@ object ModConfig : Config(
         }
         overrideProp?.addDisplayCondition(enableProp, false)
         showGroundedProp?.addDisplayCondition(enableProp, false)
+        showGroundedProp?.disabledWhen(showCondition) { cfg().showCondition == NEVER }
         overrideProp?.let { p ->
             showCondition.addDisplayCondition(p, false)
             visuals.forEach { it.addDisplayCondition(p, false) }

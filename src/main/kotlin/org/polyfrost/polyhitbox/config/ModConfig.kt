@@ -364,12 +364,8 @@ object ModConfig : Config(
             it.addDisplayCondition(enableProp, isDefault)
             it.disabledWhen(showCondition) { cfg().showCondition == NEVER }
         }
-        overrideProp?.addDisplayCondition(enableProp, false)
-        showGroundedProp?.addDisplayCondition(enableProp, false)
         if (showGroundedProp != null && overrideProp != null && generalShowCondition != null) {
-            showGroundedProp.disabledWhen(showCondition, overrideProp, generalShowCondition) {
-                HitboxCategory.effective(cfg()).showCondition == NEVER
-            }
+            grayOutShowGrounded(showGroundedProp, enableProp, showCondition, overrideProp, generalShowCondition)
         }
         overrideProp?.let { p ->
             showCondition.addDisplayCondition(p, false)
@@ -385,6 +381,16 @@ object ModConfig : Config(
         //? if = 1.8.9
         //if (category == HitboxCategory.END_CRYSTAL || category == HitboxCategory.WIND_CHARGE) tree.onAllProps { _, p -> p.addDisplayCondition(Supplier { Display.HIDDEN }) }
         return showCondition
+    }
+
+    private fun grayOutShowGrounded(
+        showGrounded: Property<Boolean>, enableProp: Property<Boolean>, showCondition: Property<Int>,
+        overrideProp: Property<Boolean>, generalShowCondition: Property<Int>,
+    ) {
+        showGrounded.addDisplayCondition(enableProp, false)
+        showGrounded.disabledWhen(showCondition, overrideProp, generalShowCondition) {
+            HitboxCategory.effective(HitboxCategory.ARROW.config).showCondition == NEVER
+        }
     }
 
     private fun overrideSwitch(category: HitboxCategory, tab: String, sub: String): Property<Boolean> {

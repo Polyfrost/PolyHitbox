@@ -133,8 +133,10 @@ object ModConfig : Config(
         val tree = Tree.tree(id)
         holdingProps.clear()
         val enableProp = addGeneral(tree)
+        var generalShowCondition: Property<Int>? = null
         for (category in HitboxCategory.entries) {
-            addCategory(tree, category, enableProp)
+            val showCondition = addCategory(tree, category, enableProp, generalShowCondition)
+            if (category == HitboxCategory.DEFAULT) generalShowCondition = showCondition
         }
         tree.addMetadata("preview", HitboxPreview)
         tree.addMetadata("previewHeight", 240)
@@ -217,7 +219,9 @@ object ModConfig : Config(
         return enableProp
     }
 
-    private fun addCategory(root: Tree, category: HitboxCategory, enableProp: Property<Boolean>) {
+    private fun addCategory(
+        root: Tree, category: HitboxCategory, enableProp: Property<Boolean>, generalShowCondition: Property<Int>?,
+    ): Property<Int> {
         // Separator must not be a dot because the JSON serializer treats it as a nested path
         // so the saved value never maps back onto the property and every field resets
         val key = category.name
@@ -362,7 +366,11 @@ object ModConfig : Config(
         }
         overrideProp?.addDisplayCondition(enableProp, false)
         showGroundedProp?.addDisplayCondition(enableProp, false)
-        showGroundedProp?.disabledWhen(showCondition) { cfg().showCondition == NEVER }
+        if (showGroundedProp != null && overrideProp != null && generalShowCondition != null) {
+            showGroundedProp.disabledWhen(showCondition, overrideProp, generalShowCondition) {
+                HitboxCategory.effective(cfg()).showCondition == NEVER
+            }
+        }
         overrideProp?.let { p ->
             showCondition.addDisplayCondition(p, false)
             visuals.forEach { it.addDisplayCondition(p, false) }
@@ -376,6 +384,7 @@ object ModConfig : Config(
         flat.addCallback(Predicate<Boolean> { flatOptions.forEach { option -> option.revaluateDisplay() }; false })
         //? if = 1.8.9
         //if (category == HitboxCategory.END_CRYSTAL || category == HitboxCategory.WIND_CHARGE) tree.onAllProps { _, p -> p.addDisplayCondition(Supplier { Display.HIDDEN }) }
+        return showCondition
     }
 
     private fun overrideSwitch(category: HitboxCategory, tab: String, sub: String): Property<Boolean> {

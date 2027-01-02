@@ -8,6 +8,7 @@ import org.polyfrost.oneconfig.api.config.v1.Property
 import org.polyfrost.oneconfig.api.config.v1.Property.Display
 import org.polyfrost.oneconfig.api.config.v1.Tree
 import org.polyfrost.oneconfig.api.config.v1.Visualizer
+import org.polyfrost.oneconfig.api.config.v1.disabledWhen
 import org.polyfrost.oneconfig.api.platform.v1.Platform
 import org.polyfrost.oneconfig.api.ui.v1.keybind.KeybindHelper
 import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
@@ -132,8 +133,10 @@ object ModConfig : Config(
         val tree = Tree.tree(id)
         holdingProps.clear()
         val enableProp = addGeneral(tree)
+        var generalShowCondition: Property<Int>? = null
         for (category in HitboxCategory.entries) {
-            addCategory(tree, category, enableProp.takeIf { category == HitboxCategory.DEFAULT })
+            val showCondition = addCategory(tree, category, enableProp, generalShowCondition)
+            if (category == HitboxCategory.DEFAULT) generalShowCondition = showCondition
         }
         tree.addMetadata("preview", HitboxPreview)
         tree.addMetadata("previewHeight", 240)
@@ -216,8 +219,9 @@ object ModConfig : Config(
         return enableProp
     }
 
-    // enableProp is only passed for the General category, whose settings it hides
-    private fun addCategory(root: Tree, category: HitboxCategory, enableProp: Property<Boolean>?) {
+    private fun addCategory(
+        root: Tree, category: HitboxCategory, enableProp: Property<Boolean>, generalShowCondition: Property<Int>?,
+    ): Property<Int> {
         // Separator must not be a dot because the JSON serializer treats it as a nested path
         // so the saved value never maps back onto the property and every field resets
         val key = category.name
@@ -355,9 +359,13 @@ object ModConfig : Config(
         showGroundedProp?.let { tree.put(it) }
         cardParts.forEach { tree.put(it) }
 
-        if (enableProp != null) {
-            showCondition.addDisplayCondition(enableProp, true)
-            visuals.forEach { it.addDisplayCondition(enableProp, true) }
+        showCondition.addDisplayCondition(enableProp, isDefault)
+        visuals.forEach {
+            it.addDisplayCondition(enableProp, isDefault)
+            it.disabledWhen(showCondition) { cfg().showCondition == NEVER }
+        }
+        if (showGroundedProp != null && overrideProp != null && generalShowCondition != null) {
+            grayOutShowGrounded(showGroundedProp, enableProp, showCondition, overrideProp, generalShowCondition)
         }
         overrideProp?.let { p ->
             showCondition.addDisplayCondition(p, false)
@@ -372,6 +380,17 @@ object ModConfig : Config(
         flat.addCallback(Predicate<Boolean> { flatOptions.forEach { option -> option.revaluateDisplay() }; false })
         //? if = 1.8.9
         //if (category == HitboxCategory.END_CRYSTAL || category == HitboxCategory.WIND_CHARGE) tree.onAllProps { _, p -> p.addDisplayCondition(Supplier { Display.HIDDEN }) }
+        return showCondition
+    }
+
+    private fun grayOutShowGrounded(
+        showGrounded: Property<Boolean>, enableProp: Property<Boolean>, showCondition: Property<Int>,
+        overrideProp: Property<Boolean>, generalShowCondition: Property<Int>,
+    ) {
+        showGrounded.addDisplayCondition(enableProp, false)
+        showGrounded.disabledWhen(showCondition, overrideProp, generalShowCondition) {
+            HitboxCategory.effective(HitboxCategory.ARROW.config).showCondition == NEVER
+        }
     }
 
     private fun overrideSwitch(category: HitboxCategory, tab: String, sub: String): Property<Boolean> {

@@ -8,6 +8,7 @@ import org.polyfrost.oneconfig.api.config.v1.Property
 import org.polyfrost.oneconfig.api.config.v1.Property.Display
 import org.polyfrost.oneconfig.api.config.v1.Tree
 import org.polyfrost.oneconfig.api.config.v1.Visualizer
+import org.polyfrost.oneconfig.api.config.v1.disabledWhen
 import org.polyfrost.oneconfig.api.platform.v1.Platform
 import org.polyfrost.oneconfig.api.ui.v1.keybind.KeybindHelper
 import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
@@ -133,7 +134,7 @@ object ModConfig : Config(
         holdingProps.clear()
         val enableProp = addGeneral(tree)
         for (category in HitboxCategory.entries) {
-            addCategory(tree, category, enableProp.takeIf { category == HitboxCategory.DEFAULT })
+            addCategory(tree, category, enableProp)
         }
         tree.addMetadata("preview", HitboxPreview)
         tree.addMetadata("previewHeight", 240)
@@ -216,8 +217,7 @@ object ModConfig : Config(
         return enableProp
     }
 
-    // enableProp is only passed for the General category, whose settings it hides
-    private fun addCategory(root: Tree, category: HitboxCategory, enableProp: Property<Boolean>?) {
+    private fun addCategory(root: Tree, category: HitboxCategory, enableProp: Property<Boolean>) {
         // Separator must not be a dot because the JSON serializer treats it as a nested path
         // so the saved value never maps back onto the property and every field resets
         val key = category.name
@@ -355,10 +355,13 @@ object ModConfig : Config(
         showGroundedProp?.let { tree.put(it) }
         cardParts.forEach { tree.put(it) }
 
-        if (enableProp != null) {
-            showCondition.addDisplayCondition(enableProp, true)
-            visuals.forEach { it.addDisplayCondition(enableProp, true) }
+        showCondition.addDisplayCondition(enableProp, isDefault)
+        visuals.forEach {
+            it.addDisplayCondition(enableProp, isDefault)
+            it.disabledWhen(showCondition) { cfg().showCondition == NEVER }
         }
+        overrideProp?.addDisplayCondition(enableProp, false)
+        showGroundedProp?.addDisplayCondition(enableProp, false)
         overrideProp?.let { p ->
             showCondition.addDisplayCondition(p, false)
             visuals.forEach { it.addDisplayCondition(p, false) }

@@ -38,7 +38,7 @@ private const val LOW = 2
 
 private const val ALWAYS = 0
 private const val TOGGLED = 1
-private const val NEVER = 3
+internal const val NEVER = 3
 
 enum class HitboxCategory(
     val displayName: String,

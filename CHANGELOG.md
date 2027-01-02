@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Raised the minimum Fabric Loader version to 0.19.5
+- The settings of each hitbox are grayed out while hitboxes are off, and its visual settings are grayed out while Show Condition is Never
 
 ### Fixed
 
